@@ -327,11 +327,387 @@
     "B1": {
       "topic_order": ["opinions", "storytelling", "future_plans"],
       "default_topic": "opinions",
-      "topics": {},
+      "topics": {
+        "opinions": {
+          "title": "Giving opinions with reasons",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "मुझे लगता है", "english": "I think", "romanization": "mujhe lagta hai"},
+            {"target": "मेरी राय में", "english": "in my opinion", "romanization": "meri raay mein"},
+            {"target": "क्योंकि", "english": "because", "romanization": "kyonki"},
+            {"target": "लेकिन", "english": "but", "romanization": "lekin"},
+            {"target": "बेहतर", "english": "better", "romanization": "behtar"}
+          ],
+          "grammar": "Use मुझे लगता है कि to open an opinion, then क्योंकि to add the reason. मुझे stays the same for every speaker.",
+          "examples": [
+            {"target": "मुझे लगता है कि बातचीत से सीखना आसान है।", "english": "I think it is easy to learn through conversation.", "romanization": "mujhe lagta hai ki baatcheet se seekhna aasaan hai."},
+            {"target": "मेरी राय में यह किताब बेहतर है।", "english": "In my opinion, this book is better.", "romanization": "meri raay mein yah kitaab behtar hai."},
+            {"target": "हिंदी कठिन है, लेकिन दिलचस्प है।", "english": "Hindi is difficult, but interesting.", "romanization": "hindi kathin hai, lekin dilchasp hai."}
+          ],
+          "answers": {"mc": "I think", "fill_prompt": "___ कि बातचीत से सीखना आसान है।", "fill": "मुझे लगता है", "open": "मुझे लगता है कि बातचीत से सीखना आसान है।", "translation": "मेरी राय में यह किताब बेहतर है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "storytelling": {
+          "title": "Telling a story",
+          "focus_skill": "grammar",
+          "vocabulary": [
+            {"target": "शुरू में", "english": "at the beginning", "romanization": "shuroo mein"},
+            {"target": "अचानक", "english": "suddenly", "romanization": "achaanak"},
+            {"target": "उसके बाद", "english": "after that", "romanization": "uske baad"},
+            {"target": "आखिर में", "english": "in the end", "romanization": "aakhir mein"},
+            {"target": "जब", "english": "when", "romanization": "jab"}
+          ],
+          "grammar": "Use ने with the subject of a transitive verb in the past; the verb then agrees with the object: मैंने कहानी सुनी।",
+          "examples": [
+            {"target": "शुरू में सब कुछ शांत था।", "english": "At the beginning everything was quiet.", "romanization": "shuroo mein sab kuchh shaant tha."},
+            {"target": "अचानक किसी ने दरवाज़ा खटखटाया।", "english": "Suddenly someone knocked on the door.", "romanization": "achaanak kisi ne darvaaza khatkhataaya."},
+            {"target": "आखिर में हम सब हँस पड़े।", "english": "In the end we all burst out laughing.", "romanization": "aakhir mein ham sab hans pade."}
+          ],
+          "answers": {"mc": "at the beginning", "fill_prompt": "___ सब कुछ शांत था।", "fill": "शुरू में", "open": "शुरू में सब कुछ शांत था।", "translation": "अचानक किसी ने दरवाज़ा खटखटाया।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "future_plans": {
+          "title": "Future plans",
+          "focus_skill": "conjugations",
+          "vocabulary": [
+            {"target": "अगले साल", "english": "next year", "romanization": "agle saal"},
+            {"target": "लक्ष्य", "english": "goal", "romanization": "lakshya"},
+            {"target": "मेरा इरादा है", "english": "I intend", "romanization": "mera iraada hai"},
+            {"target": "जैसे ही", "english": "as soon as", "romanization": "jaise hi"},
+            {"target": "हम जाएँगे", "english": "we will go", "romanization": "ham jaaenge"}
+          ],
+          "grammar": "The future ending agrees with the speaker: a man says मैं जाऊँगा and a woman says मैं जाऊँगी।",
+          "examples": [
+            {"target": "अगले साल हम भारत जाएँगे।", "english": "Next year we will go to India.", "romanization": "agle saal ham bhaarat jaaenge."},
+            {"target": "मेरा इरादा है कि मैं रोज़ अभ्यास करूँ।", "english": "I intend to practice every day.", "romanization": "mera iraada hai ki main roz abhyaas karoon."},
+            {"target": "मेरा लक्ष्य धाराप्रवाह हिंदी बोलना है।", "english": "My goal is to speak fluent Hindi.", "romanization": "mera lakshya dhaaraapravaah hindi bolna hai."}
+          ],
+          "answers": {"mc": "next year", "fill_prompt": "___ हम भारत जाएँगे।", "fill": "अगले साल", "open": "अगले साल हम भारत जाएँगे।", "translation": "मेरा इरादा है कि मैं रोज़ अभ्यास करूँ।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
       "conversation": [
         {"topic": "opinions", "complexity": "intermediate", "opening": "अपनी राय दीजिए: वीडियो, संगीत या बातचीत से सीखना बेहतर है? क्यों?", "support": "Use मुझे लगता है plus क्योंकि.", "keywords": ["लगता", "राय", "क्योंकि", "बेहतर"]},
         {"topic": "storytelling", "complexity": "intermediate", "opening": "एक छोटी कहानी सुनाइए जब आपने कुछ नया सीखा।", "support": "Use शुरू में, फिर, and अंत में.", "keywords": ["शुरू", "फिर", "अंत", "सीखा"]},
         {"topic": "future_plans", "complexity": "intermediate", "opening": "अगले साल के लिए आपके लक्ष्य क्या हैं?", "support": "Use मैं चाहूँगा/चाहूँगी or मैं करूँगा/करूँगी.", "keywords": ["लक्ष्य", "अगले", "साल", "करूँगा"]}
+      ]
+    },
+    "B2": {
+      "topic_order": ["debate", "professional_goals", "culture", "problem_solving", "hypotheticals"],
+      "default_topic": "debate",
+      "topics": {
+        "debate": {
+          "title": "Debating both sides",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "मैं सहमत हूँ", "english": "I agree", "romanization": "main sahmat hoon"},
+            {"target": "दूसरी ओर", "english": "on the other hand", "romanization": "doosri or"},
+            {"target": "तर्क", "english": "argument", "romanization": "tark"},
+            {"target": "हालाँकि", "english": "although", "romanization": "haalaanki"},
+            {"target": "फिर भी", "english": "even so", "romanization": "phir bhi"}
+          ],
+          "grammar": "Use हालाँकि ... फिर भी to concede a point and then answer it: हालाँकि यह महँगा है, फिर भी उपयोगी है।",
+          "examples": [
+            {"target": "मैं आपकी बात से सहमत हूँ, पर एक सवाल है।", "english": "I agree with you, but I have a question.", "romanization": "main aapki baat se sahmat hoon, par ek savaal hai."},
+            {"target": "हालाँकि यह महँगा है, फिर भी उपयोगी है।", "english": "Although it is expensive, it is still useful.", "romanization": "haalaanki yah mahanga hai, phir bhi upyogi hai."},
+            {"target": "आपका तर्क मज़बूत है, पर आँकड़े पुराने हैं।", "english": "Your argument is strong, but the figures are old.", "romanization": "aapka tark mazboot hai, par aankde puraane hain."}
+          ],
+          "answers": {"mc": "I agree", "fill_prompt": "आपका ___ मज़बूत है, पर आँकड़े पुराने हैं।", "fill": "तर्क", "open": "मैं आपकी बात से सहमत हूँ, पर एक सवाल है।", "translation": "हालाँकि यह महँगा है, फिर भी उपयोगी है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "professional_goals": {
+          "title": "Professional goals",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "पदोन्नति", "english": "promotion", "romanization": "padonnati"},
+            {"target": "अनुभव", "english": "experience", "romanization": "anubhav"},
+            {"target": "ज़िम्मेदारी", "english": "responsibility", "romanization": "zimmedaari"},
+            {"target": "तीन साल से", "english": "for three years", "romanization": "teen saal se"},
+            {"target": "चुनौती", "english": "challenge", "romanization": "chunauti"}
+          ],
+          "grammar": "For something still going on, use से with the present continuous: मैं तीन साल से यहाँ काम कर रहा हूँ।",
+          "examples": [
+            {"target": "वह तीन साल से इस कंपनी में काम कर रही है।", "english": "She has been working in this company for three years.", "romanization": "vah teen saal se is kampani mein kaam kar rahi hai."},
+            {"target": "मुझे टीम चलाने का अनुभव है।", "english": "I have experience running a team.", "romanization": "mujhe teem chalaane ka anubhav hai."},
+            {"target": "नई ज़िम्मेदारी एक चुनौती होगी।", "english": "The new responsibility will be a challenge.", "romanization": "nayi zimmedaari ek chunauti hogi."}
+          ],
+          "answers": {"mc": "promotion", "fill_prompt": "मुझे टीम चलाने का ___ है।", "fill": "अनुभव", "open": "वह तीन साल से इस कंपनी में काम कर रही है।", "translation": "मुझे टीम चलाने का अनुभव है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "culture": {
+          "title": "Comparing cultures",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "परंपरा", "english": "tradition", "romanization": "parampara"},
+            {"target": "रिवाज", "english": "custom", "romanization": "rivaaj"},
+            {"target": "के विपरीत", "english": "unlike", "romanization": "ke vipreet"},
+            {"target": "गलतफ़हमी", "english": "misunderstanding", "romanization": "galatfahmi"},
+            {"target": "आमतौर पर", "english": "usually", "romanization": "aamtaur par"}
+          ],
+          "grammar": "Use the habitual with आमतौर पर for what people usually do: लोग आमतौर पर जूते बाहर उतारते हैं।",
+          "examples": [
+            {"target": "यह परंपरा बहुत पुरानी है।", "english": "This tradition is very old.", "romanization": "yah parampara bahut puraani hai."},
+            {"target": "मेरे देश के विपरीत, यहाँ लोग देर से खाते हैं।", "english": "Unlike in my country, people eat late here.", "romanization": "mere desh ke vipreet, yahaan log der se khaate hain."},
+            {"target": "एक छोटे इशारे से गलतफ़हमी हो सकती है।", "english": "A small gesture can cause a misunderstanding.", "romanization": "ek chhote ishaare se galatfahmi ho sakti hai."}
+          ],
+          "answers": {"mc": "tradition", "fill_prompt": "यह ___ बहुत पुरानी है।", "fill": "परंपरा", "open": "यह परंपरा बहुत पुरानी है।", "translation": "मेरे देश के विपरीत, यहाँ लोग देर से खाते हैं।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "problem_solving": {
+          "title": "Solving problems",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "समाधान", "english": "solution", "romanization": "samaadhaan"},
+            {"target": "कारण", "english": "cause", "romanization": "kaaran"},
+            {"target": "की बजाय", "english": "instead of", "romanization": "ki bajaay"},
+            {"target": "पता लगाना", "english": "to find out", "romanization": "pata lagaana"},
+            {"target": "सुलझाना", "english": "to resolve", "romanization": "suljhaana"}
+          ],
+          "grammar": "Use ताकि + subjunctive for a purpose: मैंने फ़ोन किया ताकि आप चिंता न करें।",
+          "examples": [
+            {"target": "पहले हमें खराबी का कारण पता लगाना होगा।", "english": "First we will have to find out the cause of the fault.", "romanization": "pahle hamen kharaabi ka kaaran pata lagaana hoga."},
+            {"target": "शिकायत करने की बजाय समाधान खोजिए।", "english": "Instead of complaining, look for a solution.", "romanization": "shikaayat karne ki bajaay samaadhaan khojiye."},
+            {"target": "पड़ोसियों ने मिलकर मामला सुलझाया।", "english": "The neighbors resolved the matter together.", "romanization": "padosiyon ne milkar maamla suljhaaya."}
+          ],
+          "answers": {"mc": "solution", "fill_prompt": "शिकायत करने की बजाय ___ खोजिए।", "fill": "समाधान", "open": "पहले हमें खराबी का कारण पता लगाना होगा।", "translation": "शिकायत करने की बजाय समाधान खोजिए।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "hypotheticals": {
+          "title": "Hypothetical situations",
+          "focus_skill": "grammar",
+          "vocabulary": [
+            {"target": "अगर", "english": "if", "romanization": "agar"},
+            {"target": "काश", "english": "if only", "romanization": "kaash"},
+            {"target": "अगर ऐसा हो", "english": "if that happens", "romanization": "agar aisa ho"},
+            {"target": "वरना", "english": "otherwise", "romanization": "varna"},
+            {"target": "मान लीजिए", "english": "suppose", "romanization": "maan leejiye"}
+          ],
+          "grammar": "For unreal conditions use अगर ... तो with the imperfect participle in both halves: अगर समय होता तो मैं आता।",
+          "examples": [
+            {"target": "अगर मेरे पास समय होता तो मैं संगीत सीखता।", "english": "If I had time, I would learn music.", "romanization": "agar mere paas samay hota to main sangeet seekhta."},
+            {"target": "काश आज छुट्टी होती!", "english": "If only today were a holiday!", "romanization": "kaash aaj chhutti hoti!"},
+            {"target": "जल्दी चलिए, वरना ट्रेन छूट जाएगी।", "english": "Hurry up, otherwise we will miss the train.", "romanization": "jaldi chaliye, varna tren chhoot jaaegi."}
+          ],
+          "answers": {"mc": "if", "fill_prompt": "___ मेरे पास समय होता तो मैं संगीत सीखता।", "fill": "अगर", "open": "अगर मेरे पास समय होता तो मैं संगीत सीखता।", "translation": "काश आज छुट्टी होती!"},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
+      "conversation": [
+        {"topic": "debate", "complexity": "upper-intermediate", "opening": "क्या बड़े शहरों के केंद्र में गाड़ियों पर रोक लगनी चाहिए?", "support": "Concede one point with हालाँकि or दूसरी ओर.", "keywords": ["शहर", "गाड़ियों", "हालाँकि", "प्रदूषण", "सहमत"]},
+        {"topic": "culture", "complexity": "upper-intermediate", "opening": "आपके देश का कौन-सा रिवाज विदेशियों को सबसे ज़्यादा चौंकाता है?", "support": "Compare with के विपरीत.", "keywords": ["रिवाज", "देश", "विपरीत", "परंपरा"]},
+        {"topic": "problem solving", "complexity": "upper-intermediate", "opening": "किसी मुश्किल समस्या के बारे में बताइए जिसे आपने सुलझाया।", "support": "Explain the cause, then your solution.", "keywords": ["समस्या", "कारण", "समाधान", "सुलझा"]}
+      ]
+    },
+    "C1": {
+      "topic_order": ["nuance", "persuasion", "academic_discussion", "idioms", "register"],
+      "default_topic": "nuance",
+      "topics": {
+        "nuance": {
+          "title": "Expressing nuance",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "बारीकी", "english": "nuance", "romanization": "baareeki"},
+            {"target": "कुछ हद तक", "english": "to some extent", "romanization": "kuchh had tak"},
+            {"target": "बल्कि", "english": "but rather", "romanization": "balki"},
+            {"target": "एक तरह से", "english": "in a way", "romanization": "ek tarah se"},
+            {"target": "संकेत देना", "english": "to hint", "romanization": "sanket dena"}
+          ],
+          "grammar": "Use ऐसा नहीं है कि ... बल्कि to correct an impression: ऐसा नहीं है कि मैं नाराज़ हूँ, बल्कि थका हूँ।",
+          "examples": [
+            {"target": "कुछ हद तक आपकी चिंता सही है।", "english": "To some extent, your concern is right.", "romanization": "kuchh had tak aapki chinta sahi hai."},
+            {"target": "यह गलती नहीं, बल्कि सोचा-समझा फ़ैसला था।", "english": "It was not a mistake but rather a considered decision.", "romanization": "yah galti nahin, balki socha-samjha faisla tha."},
+            {"target": "एक तरह से दोनों पक्ष सही हैं।", "english": "In a way, both sides are right.", "romanization": "ek tarah se donon paksh sahi hain."}
+          ],
+          "answers": {"mc": "nuance", "fill_prompt": "___ आपकी चिंता सही है।", "fill": "कुछ हद तक", "open": "कुछ हद तक आपकी चिंता सही है।", "translation": "यह गलती नहीं, बल्कि सोचा-समझा फ़ैसला था।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "persuasion": {
+          "title": "Persuading an audience",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "प्रमाण", "english": "evidence", "romanization": "pramaan"},
+            {"target": "विश्वसनीय", "english": "credible", "romanization": "vishvasneeya"},
+            {"target": "खंडन करना", "english": "to refute", "romanization": "khandan karna"},
+            {"target": "निस्संदेह", "english": "undoubtedly", "romanization": "nissandeh"},
+            {"target": "प्रभावशाली", "english": "impressive", "romanization": "prabhaavshaali"}
+          ],
+          "grammar": "Use चाहे ... क्यों न with the subjunctive to dismiss an obstacle: चाहे कितना भी कठिन क्यों न हो।",
+          "examples": [
+            {"target": "निस्संदेह शिक्षा में निवेश ज़रूरी है।", "english": "Undoubtedly, investment in education is necessary.", "romanization": "nissandeh shiksha mein nivesh zaroori hai."},
+            {"target": "इस दावे का कोई प्रमाण नहीं है।", "english": "There is no evidence for this claim.", "romanization": "is daave ka koi pramaan nahin hai."},
+            {"target": "यह स्रोत विश्वसनीय नहीं माना जाता।", "english": "This source is not considered credible.", "romanization": "yah srot vishvasneeya nahin maana jaata."}
+          ],
+          "answers": {"mc": "evidence", "fill_prompt": "इस दावे का कोई ___ नहीं है।", "fill": "प्रमाण", "open": "निस्संदेह शिक्षा में निवेश ज़रूरी है।", "translation": "इस दावे का कोई प्रमाण नहीं है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "academic_discussion": {
+          "title": "Academic discussion",
+          "focus_skill": "reading",
+          "vocabulary": [
+            {"target": "शोध", "english": "research", "romanization": "shodh"},
+            {"target": "निष्कर्ष", "english": "conclusion", "romanization": "nishkarsh"},
+            {"target": "के अनुसार", "english": "according to", "romanization": "ke anusaar"},
+            {"target": "विश्लेषण", "english": "analysis", "romanization": "vishleshan"},
+            {"target": "परिणामस्वरूप", "english": "as a result", "romanization": "parinaamsvaroop"}
+          ],
+          "grammar": "Use the passive with जाना to keep an academic tone impersonal: दो सौ मामलों का अध्ययन किया गया।",
+          "examples": [
+            {"target": "शोध के अनुसार यह तरीका अधिक कारगर है।", "english": "According to the research, this method is more effective.", "romanization": "shodh ke anusaar yah tareeka adhik kaargar hai."},
+            {"target": "यह निष्कर्ष पुराने मॉडल पर सवाल उठाता है।", "english": "This conclusion raises questions about the old model.", "romanization": "yah nishkarsh puraane modal par savaal uthaata hai."},
+            {"target": "आँकड़ों का विश्लेषण अभी बाकी है।", "english": "The analysis of the data is still pending.", "romanization": "aankdon ka vishleshan abhi baaki hai."}
+          ],
+          "answers": {"mc": "research", "fill_prompt": "___ के अनुसार यह तरीका अधिक कारगर है।", "fill": "शोध", "open": "शोध के अनुसार यह तरीका अधिक कारगर है।", "translation": "यह निष्कर्ष पुराने मॉडल पर सवाल उठाता है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "idioms": {
+          "title": "Idioms in context",
+          "focus_skill": "vocabulary",
+          "vocabulary": [
+            {"target": "नाक में दम करना", "english": "to pester someone badly", "romanization": "naak mein dam karna"},
+            {"target": "आसमान सिर पर उठाना", "english": "to make a huge fuss", "romanization": "aasmaan sir par uthaana"},
+            {"target": "दाल में कुछ काला होना", "english": "something being fishy", "romanization": "daal mein kuchh kaala hona"},
+            {"target": "हाथ मलना", "english": "to regret helplessly", "romanization": "haath malna"},
+            {"target": "ईद का चाँद होना", "english": "to be rarely seen", "romanization": "eed ka chaand hona"}
+          ],
+          "grammar": "Conjugate the final verb of an idiom normally, but keep the noun fixed: उसने मेरी नाक में दम कर दिया।",
+          "examples": [
+            {"target": "बच्चों ने मेरी नाक में दम कर दिया।", "english": "The children pestered me terribly.", "romanization": "bachchon ne meri naak mein dam kar diya."},
+            {"target": "मुझे लगता है, दाल में कुछ काला है।", "english": "I think something is fishy.", "romanization": "mujhe lagta hai, daal mein kuchh kaala hai."},
+            {"target": "अब हाथ मलना बेकार है, समय निकल गया।", "english": "It is no use regretting it now; the time has passed.", "romanization": "ab haath malna bekaar hai, samay nikal gaya."}
+          ],
+          "answers": {"mc": "to pester someone badly", "fill_prompt": "अब ___ बेकार है, समय निकल गया।", "fill": "हाथ मलना", "open": "बच्चों ने मेरी नाक में दम कर दिया।", "translation": "मुझे लगता है, दाल में कुछ काला है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "register": {
+          "title": "Choosing the right register",
+          "focus_skill": "grammar",
+          "vocabulary": [
+            {"target": "कृपया सूचित करें", "english": "please inform", "romanization": "kripya soochit karen"},
+            {"target": "निवेदन", "english": "request", "romanization": "nivedan"},
+            {"target": "के संबंध में", "english": "regarding", "romanization": "ke sambandh mein"},
+            {"target": "भवदीय", "english": "yours faithfully", "romanization": "bhavdeeya"},
+            {"target": "ज़रा बताना", "english": "just tell me", "romanization": "zara bataana"}
+          ],
+          "grammar": "Formal Hindi prefers आप with polite forms and Sanskrit-based words: कृपया सूचित करें instead of बता दो।",
+          "examples": [
+            {"target": "आपसे निवेदन है कि समय पर पधारें।", "english": "You are requested to arrive on time.", "romanization": "aapse nivedan hai ki samay par padhaaren."},
+            {"target": "यह पत्र आपकी शिकायत के संबंध में है।", "english": "This letter is regarding your complaint.", "romanization": "yah patra aapki shikaayat ke sambandh mein hai."},
+            {"target": "यार, ज़रा बताना कितने बजे आना है।", "english": "Hey, just tell me what time to come.", "romanization": "yaar, zara bataana kitne baje aana hai."}
+          ],
+          "answers": {"mc": "please inform", "fill_prompt": "आपसे ___ है कि समय पर पधारें।", "fill": "निवेदन", "open": "आपसे निवेदन है कि समय पर पधारें।", "translation": "यह पत्र आपकी शिकायत के संबंध में है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
+      "conversation": [
+        {"topic": "persuasion", "complexity": "advanced", "opening": "क्या सरकारों को कृत्रिम बुद्धिमत्ता पर ज़्यादा नियंत्रण रखना चाहिए?", "support": "Answer one objection as well as giving your reasons.", "keywords": ["सरकार", "नियंत्रण", "प्रमाण", "निस्संदेह", "खतरा"]},
+        {"topic": "nuance", "complexity": "advanced", "opening": "क्या हर बार पूरा सच बोलना सही है?", "support": "Qualify your view with कुछ हद तक or बल्कि.", "keywords": ["सच", "हद", "बल्कि", "तरह"]},
+        {"topic": "register", "complexity": "advanced", "opening": "आप किन लोगों को 'आप' और किन्हें 'तुम' कहते हैं, और क्यों?", "support": "Compare one formal and one informal situation.", "keywords": ["औपचारिक", "सम्मान", "दोस्त", "आप"]}
+      ]
+    },
+    "C2": {
+      "topic_order": ["subtle_humor", "literary_analysis", "specialized_vocabulary", "rhetoric", "native_speed_synthesis"],
+      "default_topic": "subtle_humor",
+      "topics": {
+        "subtle_humor": {
+          "title": "Subtle humor and irony",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "व्यंग्य", "english": "satire", "romanization": "vyangya"},
+            {"target": "कटाक्ष", "english": "sarcastic jibe", "romanization": "kataaksh"},
+            {"target": "हाज़िरजवाबी", "english": "quick wit", "romanization": "haazirjavaabi"},
+            {"target": "चुटकी लेना", "english": "to poke fun", "romanization": "chutki lena"},
+            {"target": "मज़ाक", "english": "joke", "romanization": "mazaak"}
+          ],
+          "grammar": "Hindi irony often praises what is clearly bad, with वाह or क्या बात है: वाह, क्या समय की पाबंदी है!",
+          "examples": [
+            {"target": "वाह, आप तो बिल्कुल समय पर आए, सिर्फ़ दो घंटे देर से!", "english": "Wow, you came right on time, only two hours late!", "romanization": "vaah, aap to bilkul samay par aae, sirf do ghante der se!"},
+            {"target": "उनके व्यंग्य में गहरी सामाजिक आलोचना है।", "english": "There is deep social criticism in their satire.", "romanization": "unke vyangya mein gahri saamaajik aalochna hai."},
+            {"target": "बीरबल की हाज़िरजवाबी मशहूर है।", "english": "Birbal's quick wit is famous.", "romanization": "beerbal ki haazirjavaabi mashhoor hai."}
+          ],
+          "answers": {"mc": "satire", "fill_prompt": "उनके ___ में गहरी सामाजिक आलोचना है।", "fill": "व्यंग्य", "open": "वाह, आप तो बिल्कुल समय पर आए, सिर्फ़ दो घंटे देर से!", "translation": "उनके व्यंग्य में गहरी सामाजिक आलोचना है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "literary_analysis": {
+          "title": "Literary analysis",
+          "focus_skill": "reading",
+          "vocabulary": [
+            {"target": "कथावाचक", "english": "narrator", "romanization": "kathaavaachak"},
+            {"target": "रूपक", "english": "metaphor", "romanization": "roopak"},
+            {"target": "प्रतीक", "english": "symbol", "romanization": "prateek"},
+            {"target": "कथानक", "english": "plot", "romanization": "kathaanak"},
+            {"target": "भावार्थ", "english": "gist", "romanization": "bhaavaarth"}
+          ],
+          "grammar": "Use the present to discuss a text: लेखक दिखाता है, कथावाचक छिपाता है। Use honorific plurals for authors: प्रेमचंद लिखते हैं।",
+          "examples": [
+            {"target": "प्रेमचंद किसानों का जीवन यथार्थ रूप में लिखते हैं।", "english": "Premchand writes about farmers' lives realistically.", "romanization": "premchand kisaanon ka jeevan yathaarth roop mein likhte hain."},
+            {"target": "इस कविता में नदी समय का प्रतीक है।", "english": "In this poem, the river is a symbol of time.", "romanization": "is kavita mein nadi samay ka prateek hai."},
+            {"target": "कथावाचक बहुत कुछ अनकहा छोड़ देता है।", "english": "The narrator leaves a great deal unsaid.", "romanization": "kathaavaachak bahut kuchh ankaha chhod deta hai."}
+          ],
+          "answers": {"mc": "narrator", "fill_prompt": "___ बहुत कुछ अनकहा छोड़ देता है।", "fill": "कथावाचक", "open": "प्रेमचंद किसानों का जीवन यथार्थ रूप में लिखते हैं।", "translation": "इस कविता में नदी समय का प्रतीक है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "specialized_vocabulary": {
+          "title": "Specialized vocabulary",
+          "focus_skill": "vocabulary",
+          "vocabulary": [
+            {"target": "संविधान", "english": "constitution", "romanization": "samvidhaan"},
+            {"target": "अर्थव्यवस्था", "english": "economy", "romanization": "arthvyavastha"},
+            {"target": "पारदर्शिता", "english": "transparency", "romanization": "paardarshita"},
+            {"target": "बाध्यकारी", "english": "binding", "romanization": "baadhyakaari"},
+            {"target": "निजीकरण", "english": "privatization", "romanization": "nijeekaran"}
+          ],
+          "grammar": "Official Hindi builds abstract nouns with -ता and -करण: पारदर्शी becomes पारदर्शिता, निजी becomes निजीकरण।",
+          "examples": [
+            {"target": "यह समझौता कानूनी रूप से बाध्यकारी नहीं है।", "english": "This agreement is not legally binding.", "romanization": "yah samjhauta kaanooni roop se baadhyakaari nahin hai."},
+            {"target": "जनता पारदर्शिता की माँग कर रही है।", "english": "The public is demanding transparency.", "romanization": "janta paardarshita ki maang kar rahi hai."},
+            {"target": "निजीकरण से सेवाओं पर असर पड़ा है।", "english": "Privatization has affected services.", "romanization": "nijeekaran se sevaaon par asar pada hai."}
+          ],
+          "answers": {"mc": "constitution", "fill_prompt": "जनता ___ की माँग कर रही है।", "fill": "पारदर्शिता", "open": "यह समझौता कानूनी रूप से बाध्यकारी नहीं है।", "translation": "जनता पारदर्शिता की माँग कर रही है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "rhetoric": {
+          "title": "Rhetorical devices",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "दूसरे शब्दों में", "english": "in other words", "romanization": "doosre shabdon mein"},
+            {"target": "कहने की ज़रूरत नहीं", "english": "needless to say", "romanization": "kahne ki zaroorat nahin"},
+            {"target": "ज़ोर देना", "english": "to emphasize", "romanization": "zor dena"},
+            {"target": "अलंकार", "english": "figure of speech", "romanization": "alankaar"},
+            {"target": "श्रोता", "english": "listener", "romanization": "shrota"}
+          ],
+          "grammar": "Repeat न to build rhythm across a list: न डर, न थकान, न हार।",
+          "examples": [
+            {"target": "दूसरे शब्दों में, चुप रहना भी एक फ़ैसला है।", "english": "In other words, staying silent is also a decision.", "romanization": "doosre shabdon mein, chup rahna bhi ek faisla hai."},
+            {"target": "कहने की ज़रूरत नहीं कि यह नतीजा अप्रत्याशित था।", "english": "Needless to say, this result was unexpected.", "romanization": "kahne ki zaroorat nahin ki yah nateeja apratyaashit tha."},
+            {"target": "हर श्रोता ने भाषण ध्यान से सुना।", "english": "Every listener heard the speech attentively.", "romanization": "har shrota ne bhaashan dhyaan se suna."}
+          ],
+          "answers": {"mc": "in other words", "fill_prompt": "___, चुप रहना भी एक फ़ैसला है।", "fill": "दूसरे शब्दों में", "open": "दूसरे शब्दों में, चुप रहना भी एक फ़ैसला है।", "translation": "कहने की ज़रूरत नहीं कि यह नतीजा अप्रत्याशित था।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "native_speed_synthesis": {
+          "title": "Synthesizing at native speed",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "संक्षेप में", "english": "in short", "romanization": "sankshep mein"},
+            {"target": "कुल मिलाकर", "english": "overall", "romanization": "kul milaakar"},
+            {"target": "लिहाज़ा", "english": "therefore", "romanization": "lihaaza"},
+            {"target": "मुद्दे की बात", "english": "the main point", "romanization": "mudde ki baat"},
+            {"target": "सार", "english": "essence", "romanization": "saar"}
+          ],
+          "grammar": "Link a consequence with लिहाज़ा or इसलिए: आँकड़े कम हैं, लिहाज़ा विवाद जारी है।",
+          "examples": [
+            {"target": "संक्षेप में, दोनों लेखक एक ही बात कहते हैं।", "english": "In short, both authors say the same thing.", "romanization": "sankshep mein, donon lekhak ek hi baat kahte hain."},
+            {"target": "आँकड़े कम हैं, लिहाज़ा विवाद जारी है।", "english": "There is little data, therefore the controversy continues.", "romanization": "aankde kam hain, lihaaza vivaad jaari hai."},
+            {"target": "मुद्दे की बात यह है कि योजना व्यावहारिक नहीं है।", "english": "The main point is that the plan is not practical.", "romanization": "mudde ki baat yah hai ki yojna vyaavahaarik nahin hai."}
+          ],
+          "answers": {"mc": "in short", "fill_prompt": "___, दोनों लेखक एक ही बात कहते हैं।", "fill": "संक्षेप में", "open": "संक्षेप में, दोनों लेखक एक ही बात कहते हैं।", "translation": "आँकड़े कम हैं, लिहाज़ा विवाद जारी है।"},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
+      "conversation": [
+        {"topic": "subtle humor", "complexity": "near-native", "opening": "आपकी संस्कृति का कौन-सा मज़ाक अनुवाद में खो जाता है?", "support": "Explain the joke's double meaning, not only its words.", "keywords": ["मज़ाक", "अनुवाद", "व्यंग्य", "अर्थ"]},
+        {"topic": "rhetoric", "complexity": "near-native", "opening": "किस भाषण ने आप पर गहरा असर डाला, और वह असरदार क्यों था?", "support": "Name one device and its effect on the listener.", "keywords": ["भाषण", "असर", "ज़ोर", "श्रोता"]},
+        {"topic": "native speed synthesis", "complexity": "near-native", "opening": "अपने देश की किसी मौजूदा बहस को तीन वाक्यों में समझाइए, दोनों पक्षों के साथ।", "support": "Condense with संक्षेप में and लिहाज़ा.", "keywords": ["बहस", "पक्ष", "संक्षेप", "लिहाज़ा"]}
       ]
     }
   },

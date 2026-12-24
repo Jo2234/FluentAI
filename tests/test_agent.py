@@ -862,7 +862,7 @@ class AgentTests(unittest.TestCase):
 
         self.assertEqual(lesson["language"], "Hindi")
         self.assertTrue(all("\u0900" <= item[0][0] <= "\u097f" for item in lesson["vocabulary"]))
-        self.assertEqual(quiz[0]["answer"], lesson["vocabulary"][0][1])
+        self.assertIn(quiz[0]["answer"], [meaning for _word, meaning in lesson["vocabulary"]])
         self.assertTrue(any("Hindi" in question["prompt"] for question in quiz))
 
     def test_non_spanish_conversation_scaffold_uses_target_language(self):

@@ -390,85 +390,7 @@ def generate_quiz(state: dict[str, Any], lesson: dict[str, Any]) -> list[dict[st
     review_questions = _mistake_questions(state)
     question_count -= len(review_questions)
 
-    topic = lesson["topic"]
-    if lesson.get("source") == "openai" or lesson.get("language") != "Spanish":
-        return _lesson_driven_quiz(lesson, question_count) + review_questions
-
-    bank = curriculum.topic_lesson(str(lesson.get("language") or "Spanish"), str(lesson.get("level") or "A1"), topic) or _generic_lesson_bank(lesson["language"], topic)
-    answers = bank["answers"]
-    vocab = bank["vocabulary"]
-    first_word, first_meaning = vocab[0]
-
-    questions = [
-        {
-            "type": "multiple_choice",
-            "skill": "vocabulary",
-            "topic": topic,
-            "prompt": f"What does '{first_word}' mean?",
-            "answer": first_meaning,
-            "choices": _choices(first_meaning, ["friend", "the bill", "yesterday", "I speak"]),
-        },
-        {
-            "type": "fill_blank",
-            "skill": bank["focus_skill"],
-            "topic": topic,
-            "prompt": f"Fill in the blank: {answers['fill_prompt']}",
-            "answer": answers["fill"],
-            "acceptable_answers": [answers["fill"]],
-        },
-        {
-            "type": "open_ended",
-            "skill": bank["focus_skill"],
-            "topic": topic,
-            "prompt": f"Write one short sentence about {topic.replace('_', ' ')}.",
-            "answer": answers["open"],
-            "acceptable_answers": [answers["open"]],
-            "keywords": _keywords(answers["open"]),
-        },
-        {
-            "type": "multiple_choice",
-            "skill": "grammar",
-            "topic": topic,
-            "prompt": "Which option best matches today's grammar pattern?",
-            "answer": answers["translation"],
-            "choices": _choices(answers["translation"], ["Cafe yo.", "Me Singapur.", "Ayer mercado yo."]),
-        },
-        {
-            "type": "fill_blank",
-            "skill": "vocabulary",
-            "topic": topic,
-            "prompt": f"Fill in the meaning: '{first_word}' means ___.",
-            "answer": first_meaning,
-            "acceptable_answers": [first_meaning],
-        },
-        {
-            "type": "open_ended",
-            "skill": "translation",
-            "topic": topic,
-            "prompt": f"Translate or reuse this idea in {lesson['language']}: '{answers['translation']}'",
-            "answer": answers["translation"],
-            "acceptable_answers": [answers["translation"]],
-            "keywords": _keywords(answers["translation"]),
-        },
-        {
-            "type": "multiple_choice",
-            "skill": "reading",
-            "topic": topic,
-            "prompt": f"In the example '{bank['examples'][0][0]}', what is the main meaning?",
-            "answer": bank["examples"][0][1],
-            "choices": _choices(bank["examples"][0][1], ["I need a ticket.", "It is too expensive.", "She reads a book."]),
-        },
-        {
-            "type": "open_ended",
-            "skill": bank["focus_skill"],
-            "topic": topic,
-            "prompt": "Write a tiny personal answer using one lesson word.",
-            "answer": answers["open"],
-            "acceptable_answers": [answers["open"]],
-            "keywords": [item[0].split(" ")[0] for item in vocab[:3]],
-        },
-    ]
-    return questions[:question_count] + review_questions
+    return _lesson_quiz(lesson, question_count) + review_questions
 
 
 def _can_ask_directly(mistake: dict[str, Any]) -> bool:
@@ -508,87 +430,163 @@ def _mistake_questions(state: dict[str, Any]) -> list[dict[str, Any]]:
     return questions
 
 
-def _lesson_driven_quiz(lesson: dict[str, Any], question_count: int) -> list[dict[str, Any]]:
+# Grammar topics read badly as "a sentence about conjugations".
+_WRITING_TASKS = {
+    "conjugations": "using a verb from today's lesson",
+    "past tense": "about something you did yesterday",
+    "past weekend": "about last weekend",
+    "object pronouns": "that replaces a noun with a pronoun",
+    "vocabulary": "using one word from today's lesson",
+    "core vocabulary": "using one word from today's lesson",
+    "specialized vocabulary": "using one term from today's lesson",
+    "hypotheticals": "about what you would do in another situation",
+    "idioms": "using one idiom from today's lesson",
+    "register": "you could send to someone you do not know",
+}
+
+
+def _lesson_quiz(lesson: dict[str, Any], question_count: int) -> list[dict[str, Any]]:
+    """Ask about different words each time, without one question giving away another's answer."""
+    best: list[dict[str, Any]] = []
+    fewest = None
+    for _attempt in range(30):
+        questions = _draft_lesson_quiz(lesson)[:question_count]
+        leaks = _leaked_answers(questions)
+        if fewest is None or leaks < fewest:
+            best, fewest = questions, leaks
+        if not leaks:
+            break
+    return best
+
+
+def _draft_lesson_quiz(lesson: dict[str, Any]) -> list[dict[str, Any]]:
     language = str(lesson.get("language") or "Spanish")
     topic = str(lesson.get("topic") or "practice")
     focus_skill = str(lesson.get("focus_skill") or "vocabulary")
-    vocab = _pair_items(lesson.get("vocabulary"), _generic_lesson_bank(language, topic)["vocabulary"])
-    examples = _pair_items(lesson.get("examples"), _generic_lesson_bank(language, topic)["examples"])
-    first_word, first_meaning = vocab[0]
-    second_word, second_meaning = vocab[1] if len(vocab) > 1 else vocab[0]
-    model_sentence, model_meaning = examples[0]
-    second_sentence, _ = examples[1] if len(examples) > 1 else examples[0]
+    generic = _generic_lesson_bank(language, topic)
+    vocab = _pair_items(lesson.get("vocabulary"), generic["vocabulary"])
+    examples = _pair_items(lesson.get("examples"), generic["examples"])
+    known = {word for word, _meaning in vocab}
+    vocab += [pair for pair in generic["vocabulary"] if pair[0] not in known][: max(0, 5 - len(vocab))]
+    examples += [pair for pair in generic["examples"] if pair not in examples][: max(0, 3 - len(examples))]
+    vocab = random.sample(vocab, len(vocab))
+    examples = random.sample(examples, len(examples))
+    recognised, recalled, explained, matched = vocab[:4]
+    translated, read, completed = examples[:3]
+    gap, missing = _cloze(completed[0], vocab)
+    task = _WRITING_TASKS.get(_canonical_topic(topic), f"about {topic.replace('_', ' ')}")
+    base = {"topic": topic}
 
-    questions = [
+    return [
         {
+            **base,
             "type": "multiple_choice",
             "skill": "vocabulary",
-            "topic": topic,
-            "prompt": f"What does '{first_word}' mean?",
-            "answer": first_meaning,
-            "choices": _choices(first_meaning, ["friend", "the bill", "yesterday", "I speak"]),
+            "prompt": f"What does '{recognised[0]}' mean?",
+            "answer": recognised[1],
+            "choices": _choices(recognised[1], [meaning for word, meaning in vocab if word != explained[0]]),
         },
         {
+            **base,
             "type": "fill_blank",
             "skill": focus_skill,
-            "topic": topic,
-            "prompt": f"Fill in the {language} phrase for '{first_meaning}': ___.",
-            "answer": first_word,
-            "acceptable_answers": [first_word],
+            "prompt": f"Write the {language} phrase for '{recalled[1]}': ___.",
+            "answer": recalled[0],
+            "acceptable_answers": [recalled[0]],
         },
         {
+            **base,
             "type": "open_ended",
             "skill": focus_skill,
-            "topic": topic,
-            "prompt": f"Write one short {language} sentence about {topic.replace('_', ' ')}.",
-            "answer": model_sentence,
-            "acceptable_answers": [model_sentence],
-            "keywords": _keywords(model_sentence) or [first_word],
+            "prompt": f"Write one short {language} sentence {task}.",
+            "answer": translated[0],
+            "acceptable_answers": [translated[0]],
+            "keywords": _keywords(" ".join([translated[0], *(word for word, _meaning in vocab)]), limit=None),
         },
         {
+            **base,
             "type": "multiple_choice",
-            "skill": "reading",
-            "topic": topic,
-            "prompt": f"Which option is a natural {language} sentence from today's lesson?",
-            "answer": second_sentence,
-            "choices": _choices(second_sentence, [first_meaning, second_meaning, "I am not sure."]),
+            "skill": "vocabulary",
+            "prompt": f"Which {language} phrase means '{matched[1]}'?",
+            "answer": matched[0],
+            "choices": _choices(matched[0], [word for word, _meaning in vocab if word != recalled[0]]),
         },
         {
+            **base,
             "type": "fill_blank",
             "skill": "vocabulary",
-            "topic": topic,
-            "prompt": f"Fill in the meaning: '{second_word}' means ___.",
-            "answer": second_meaning,
-            "acceptable_answers": [second_meaning],
+            "prompt": f"Write the English meaning: '{explained[0]}' means ___.",
+            "answer": explained[1],
+            "acceptable_answers": _meaning_variants(explained[1]),
         },
         {
+            **base,
             "type": "open_ended",
             "skill": "translation",
-            "topic": topic,
-            "prompt": f"Translate or reuse this idea in {language}: '{model_meaning}'",
-            "answer": model_sentence,
-            "acceptable_answers": [model_sentence],
-            "keywords": _keywords(model_sentence) or [first_word],
+            "prompt": f"Translate into {language}: '{translated[1]}'",
+            "answer": translated[0],
+            "acceptable_answers": [translated[0]],
+            "keywords": _keywords(translated[0]),
+            "min_keywords": 2,
         },
         {
+            **base,
             "type": "multiple_choice",
-            "skill": "grammar",
-            "topic": topic,
-            "prompt": f"In the example '{model_sentence}', what is the main meaning?",
-            "answer": model_meaning,
-            "choices": _choices(model_meaning, ["I need a ticket.", "It is too expensive.", "She reads a book."]),
+            "skill": "reading",
+            "prompt": f"What does this sentence mean? '{read[0]}'",
+            "answer": read[1],
+            "choices": _choices(read[1], [meaning for _sentence, meaning in examples]),
         },
         {
-            "type": "open_ended",
-            "skill": focus_skill,
-            "topic": topic,
-            "prompt": "Write a tiny personal answer using one lesson word.",
-            "answer": model_sentence,
-            "acceptable_answers": [model_sentence],
-            "keywords": [item[0].split(" ")[0] for item in vocab[:3]],
+            **base,
+            "type": "fill_blank",
+            "skill": "grammar",
+            "prompt": f"Complete the sentence: '{gap}' ({completed[1]})",
+            "answer": missing,
+            "acceptable_answers": [missing],
         },
     ]
-    return questions[:question_count]
+
+
+def _cloze(sentence: str, vocab: list[tuple[str, str]]) -> tuple[str, str]:
+    """Blank a lesson word in the sentence, or else its longest word."""
+    words = sentence.split()
+    plain = [_normalize_word(word) for word in words]
+    spans = []
+    for target, _meaning in vocab:
+        wanted = normalize(target).split()
+        spans += [(i, i + len(wanted)) for i in range(len(plain) - len(wanted) + 1) if wanted and plain[i : i + len(wanted)] == wanted]
+    if spans and spans[0][1] - spans[0][0] < len(words):
+        start, end = spans[0]
+    else:
+        start = max(range(len(words)), key=lambda index: len(plain[index]))
+        end = start + 1
+    missing = " ".join(words[start:end])
+    answer = missing.strip(".,!?;:\"¿¡।")
+    return " ".join([*words[:start], missing.replace(answer, "___") if answer else "___", *words[end:]]), answer or missing
+
+
+def _meaning_variants(meaning: str) -> list[str]:
+    """'the price' also accepts 'price'; 'I wish / hopefully' accepts either half."""
+    variants = [meaning]
+    for part in [meaning, *re.split(r"[/;]", meaning)]:
+        part = part.strip()
+        bare = re.sub(r"^(the|an|a|to)\s+", "", part, flags=re.IGNORECASE)
+        variants += [part, bare, f"the {bare}", f"a {bare}", f"an {bare}", f"to {bare}"]
+    return list(dict.fromkeys(variant for variant in variants if variant))
+
+
+def _leaked_answers(questions: list[dict[str, Any]]) -> int:
+    """How many typed answers repeat, or can be copied from the text of another question."""
+    visible = [f" {normalize(' '.join([question['prompt'], *question.get('choices', [])]))} " for question in questions]
+    typed = [normalize(question["answer"]) for question in questions if question["type"] == "fill_blank"]
+    leaks = len(typed) - len(set(typed))
+    for index, question in enumerate(questions):
+        if question["type"] == "multiple_choice" or question["prompt"].startswith("Write one short"):
+            continue
+        answer = f" {normalize(question['answer'])} "
+        leaks += any(answer in text for other, text in enumerate(visible) if other != index)
+    return leaks
 
 
 def _pair_items(value: Any, fallback: list[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -692,9 +690,21 @@ def _choices(answer: str, distractors: list[str]) -> list[str]:
     return choices
 
 
-def _keywords(answer: str) -> list[str]:
-    words = [_normalize_word(word) for word in answer.split()]
-    return [word for word in words if len(word) >= 3][:4]
+def _keywords(answer: str, limit: int | None = 4) -> list[str]:
+    """The longest words carry the meaning; 'que' or 'con' alone shows nothing."""
+    words = dict.fromkeys(_normalize_word(word) for word in answer.split())
+    return sorted((word for word in words if len(word) >= 3), key=len, reverse=True)[:limit]
+
+
+def _keyword_hits(keywords: list[str], normalized_answer: str) -> int:
+    """Count whole words, allowing endings such as manzana/manzanas; 'es' inside 'tres' does not count."""
+    words = normalized_answer.split()
+    text = f" {normalized_answer} "
+    return sum(
+        f" {keyword} " in text or (len(keyword) >= 4 and any(word.startswith(keyword) for word in words))
+        for keyword in map(normalize, keywords)
+        if keyword
+    )
 
 
 def answer_quiz(quiz: list[dict[str, Any]], state: dict[str, Any], mode: str) -> list[str]:
@@ -763,8 +773,9 @@ def is_correct(question: dict[str, Any], answer: str) -> bool:
         return True
 
     if question["type"] == "open_ended":
-        keywords = [normalize(keyword) for keyword in question.get("keywords", [])]
-        return bool(normalized) and any(keyword in normalized for keyword in keywords)
+        keywords = question.get("keywords", [])
+        needed = min(len(keywords), int(question.get("min_keywords", 1) or 1))
+        return bool(normalized and keywords) and _keyword_hits(keywords, normalized) >= needed
 
     return False
 
@@ -826,10 +837,10 @@ def _same_tokens_different_order(answer_tokens: list[str], expected_tokens: list
 
 
 def _keyword_overlap(question: dict[str, Any], normalized_answer: str) -> bool:
-    keywords = [normalize(keyword) for keyword in question.get("keywords", [])]
+    keywords = question.get("keywords", [])
     if not keywords:
         keywords = [token for token in normalize(str(question.get("answer") or "")).split() if len(token) >= 3]
-    return any(keyword and keyword in normalized_answer for keyword in keywords)
+    return _keyword_hits(keywords, normalized_answer) > 0
 
 
 def _category_confidence(category: str | None) -> float:

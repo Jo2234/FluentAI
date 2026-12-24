@@ -472,7 +472,103 @@
     "B2": {
       "topic_order": ["debate", "professional goals", "culture", "problem solving", "hypotheticals"],
       "default_topic": "debate",
-      "topics": {},
+      "topics": {
+        "debate": {
+          "title": "Debating both sides",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "estoy de acuerdo", "english": "I agree"},
+            {"target": "en cambio", "english": "on the other hand"},
+            {"target": "el argumento", "english": "the argument"},
+            {"target": "aunque", "english": "although"},
+            {"target": "no me convence", "english": "it doesn't convince me"}
+          ],
+          "grammar": "Use aunque + subjunctive to concede a possible point (aunque sea caro) and aunque + indicative for an accepted fact (aunque es caro).",
+          "examples": [
+            {"target": "Estoy de acuerdo en parte, pero falta un dato clave.", "english": "I partly agree, but a key fact is missing."},
+            {"target": "Aunque sea caro, el transporte público beneficia a todos.", "english": "Even if it is expensive, public transport benefits everyone."},
+            {"target": "Tu propuesta no me convence porque ignora los costes.", "english": "Your proposal doesn't convince me because it ignores the costs."}
+          ],
+          "answers": {"mc": "I agree", "fill_prompt": "___ en parte, pero falta un dato clave.", "fill": "Estoy de acuerdo", "open": "Estoy de acuerdo en parte, pero falta un dato clave.", "translation": "Aunque sea caro, el transporte público beneficia a todos."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "professional goals": {
+          "title": "Professional goals",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "ascender", "english": "to get promoted"},
+            {"target": "el puesto", "english": "the position"},
+            {"target": "llevo tres años", "english": "I have spent three years"},
+            {"target": "a largo plazo", "english": "in the long term"},
+            {"target": "asumir responsabilidades", "english": "to take on responsibilities"}
+          ],
+          "grammar": "Use llevar + gerund for how long you have been doing something: llevo tres años trabajando aquí.",
+          "examples": [
+            {"target": "Llevo tres años trabajando en ventas.", "english": "I have been working in sales for three years."},
+            {"target": "A largo plazo, me gustaría dirigir un equipo.", "english": "In the long term, I would like to lead a team."},
+            {"target": "Estoy lista para asumir responsabilidades nuevas.", "english": "I am ready to take on new responsibilities."}
+          ],
+          "answers": {"mc": "to get promoted", "fill_prompt": "___ trabajando en ventas.", "fill": "Llevo tres años", "open": "Llevo tres años trabajando en ventas.", "translation": "A largo plazo, me gustaría dirigir un equipo."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "culture": {
+          "title": "Comparing cultures",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "la costumbre", "english": "the custom"},
+            {"target": "soler", "english": "to usually do"},
+            {"target": "a diferencia de", "english": "unlike"},
+            {"target": "el malentendido", "english": "the misunderstanding"},
+            {"target": "las raíces", "english": "the roots"}
+          ],
+          "grammar": "Use soler + infinitive for what people usually do: en mi país solemos cenar temprano.",
+          "examples": [
+            {"target": "A diferencia de mi país, aquí se cena muy tarde.", "english": "Unlike in my country, people have dinner very late here."},
+            {"target": "Esta costumbre tiene raíces indígenas.", "english": "This custom has indigenous roots."},
+            {"target": "Un gesto puede causar un malentendido.", "english": "A gesture can cause a misunderstanding."}
+          ],
+          "answers": {"mc": "the custom", "fill_prompt": "___ mi país, aquí se cena muy tarde.", "fill": "A diferencia de", "open": "A diferencia de mi país, aquí se cena muy tarde.", "translation": "Esta costumbre tiene raíces indígenas."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "problem solving": {
+          "title": "Solving problems",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "el inconveniente", "english": "the drawback"},
+            {"target": "averiguar", "english": "to find out"},
+            {"target": "la solución", "english": "the solution"},
+            {"target": "en lugar de", "english": "instead of"},
+            {"target": "ponerse de acuerdo", "english": "to come to an agreement"}
+          ],
+          "grammar": "Use para que + subjunctive for a purpose involving another person: te llamo para que me ayudes.",
+          "examples": [
+            {"target": "Primero hay que averiguar la causa del fallo.", "english": "First we have to find out the cause of the failure."},
+            {"target": "En lugar de quejarnos, busquemos una alternativa.", "english": "Instead of complaining, let's look for an alternative."},
+            {"target": "Los vecinos lograron ponerse de acuerdo.", "english": "The neighbors managed to come to an agreement."}
+          ],
+          "answers": {"mc": "the drawback", "fill_prompt": "Primero hay que ___ la causa del fallo.", "fill": "averiguar", "open": "Primero hay que averiguar la causa del fallo.", "translation": "En lugar de quejarnos, busquemos una alternativa."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "hypotheticals": {
+          "title": "Hypothetical situations",
+          "focus_skill": "grammar",
+          "vocabulary": [
+            {"target": "si tuviera", "english": "if I had"},
+            {"target": "en tu lugar", "english": "if I were you"},
+            {"target": "ojalá", "english": "I wish / hopefully"},
+            {"target": "habría sido", "english": "it would have been"},
+            {"target": "a menos que", "english": "unless"}
+          ],
+          "grammar": "For unreal present situations, use si + imperfect subjunctive, then the conditional: si tuviera tiempo, viajaría.",
+          "examples": [
+            {"target": "Si tuviera más tiempo, aprendería otro idioma.", "english": "If I had more time, I would learn another language."},
+            {"target": "En tu lugar, hablaría con ella hoy mismo.", "english": "If I were you, I would talk to her today."},
+            {"target": "No saldremos a menos que deje de llover.", "english": "We won't go out unless it stops raining."}
+          ],
+          "answers": {"mc": "if I had", "fill_prompt": "___ más tiempo, aprendería otro idioma.", "fill": "Si tuviera", "open": "Si tuviera más tiempo, aprendería otro idioma.", "translation": "En tu lugar, hablaría con ella hoy mismo."},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
       "conversation": [
         {"topic": "environment", "complexity": "upper-intermediate", "opening": "Quiero debatir contigo: ¿cual es el problema ambiental mas importante en tu ciudad?", "support": "Use opinion plus evidence.", "keywords": ["ambiental", "ciudad", "problema", "contaminacion", "energia"]},
         {"topic": "culture", "complexity": "upper-intermediate", "opening": "Hablemos de cultura. ¿Que costumbre de tu pais seria dificil explicar a un extranjero?", "support": "Use examples and comparison.", "keywords": ["cultura", "costumbre", "pais", "comparado", "extranjero"]}
@@ -481,14 +577,214 @@
     "C1": {
       "topic_order": ["nuance", "persuasion", "academic discussion", "idioms", "register"],
       "default_topic": "nuance",
-      "topics": {},
-      "conversation": [{"topic": "politics and civic life", "complexity": "advanced", "opening": "Analicemos una idea: ¿deberian los gobiernos regular mas la inteligencia artificial?", "support": "Balance two sides of the argument.", "keywords": ["gobierno", "regular", "inteligencia", "artificial", "riesgo", "beneficio"]}]
+      "topics": {
+        "nuance": {
+          "title": "Expressing nuance",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "el matiz", "english": "the nuance"},
+            {"target": "más bien", "english": "rather"},
+            {"target": "hasta cierto punto", "english": "up to a point"},
+            {"target": "por así decirlo", "english": "so to speak"},
+            {"target": "dar a entender", "english": "to imply"}
+          ],
+          "grammar": "Use no es que + subjunctive, sino que + indicative to correct an impression: no es que no quiera, sino que no puedo.",
+          "examples": [
+            {"target": "No es que esté mal, sino que falta un matiz importante.", "english": "It's not that it's wrong, but that an important nuance is missing."},
+            {"target": "Hasta cierto punto, comparto tu preocupación.", "english": "Up to a point, I share your concern."},
+            {"target": "Su respuesta da a entender que no está convencida.", "english": "Her answer implies that she isn't convinced."}
+          ],
+          "answers": {"mc": "the nuance", "fill_prompt": "___, comparto tu preocupación.", "fill": "Hasta cierto punto", "open": "No es que esté mal, sino que falta un matiz importante.", "translation": "Hasta cierto punto, comparto tu preocupación."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "persuasion": {
+          "title": "Persuading an audience",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "cabe destacar", "english": "it is worth highlighting"},
+            {"target": "poner en duda", "english": "to call into question"},
+            {"target": "contundente", "english": "compelling"},
+            {"target": "rebatir", "english": "to refute"},
+            {"target": "apelar a", "english": "to appeal to"}
+          ],
+          "grammar": "Use por mucho que + subjunctive to dismiss an obstacle: por mucho que cueste, merece la pena.",
+          "examples": [
+            {"target": "Los datos son contundentes: la medida funciona.", "english": "The data is compelling: the measure works."},
+            {"target": "Nadie ha logrado rebatir esa conclusión.", "english": "No one has managed to refute that conclusion."},
+            {"target": "Por mucho que cueste, invertir en educación merece la pena.", "english": "However much it costs, investing in education is worth it."}
+          ],
+          "answers": {"mc": "it is worth highlighting", "fill_prompt": "Nadie ha logrado ___ esa conclusión.", "fill": "rebatir", "open": "Los datos son contundentes: la medida funciona.", "translation": "Nadie ha logrado rebatir esa conclusión."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "academic discussion": {
+          "title": "Academic discussion",
+          "focus_skill": "reading",
+          "vocabulary": [
+            {"target": "el planteamiento", "english": "the approach"},
+            {"target": "cuestionar", "english": "to question"},
+            {"target": "a raíz de", "english": "as a result of"},
+            {"target": "el hallazgo", "english": "the finding"},
+            {"target": "en última instancia", "english": "ultimately"}
+          ],
+          "grammar": "Use the passive with se to keep an academic tone impersonal: se analizaron doscientos casos.",
+          "examples": [
+            {"target": "El hallazgo cuestiona los modelos anteriores.", "english": "The finding questions the earlier models."},
+            {"target": "A raíz de la crisis, se modificó la ley.", "english": "As a result of the crisis, the law was changed."},
+            {"target": "En última instancia, la muestra es demasiado pequeña.", "english": "Ultimately, the sample is too small."}
+          ],
+          "answers": {"mc": "the approach", "fill_prompt": "___ la crisis, se modificó la ley.", "fill": "A raíz de", "open": "El hallazgo cuestiona los modelos anteriores.", "translation": "A raíz de la crisis, se modificó la ley."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "idioms": {
+          "title": "Idioms in context",
+          "focus_skill": "vocabulary",
+          "vocabulary": [
+            {"target": "meter la pata", "english": "to put your foot in it"},
+            {"target": "dar en el clavo", "english": "to hit the nail on the head"},
+            {"target": "estar en las nubes", "english": "to have your head in the clouds"},
+            {"target": "no tener pelos en la lengua", "english": "to speak bluntly"},
+            {"target": "tirar la toalla", "english": "to throw in the towel"}
+          ],
+          "grammar": "Conjugate the verb of an idiom normally, but keep the rest fixed: metí la pata, metimos la pata.",
+          "examples": [
+            {"target": "Metí la pata al preguntar por su exmarido.", "english": "I put my foot in it when I asked about her ex-husband."},
+            {"target": "Con ese comentario diste en el clavo.", "english": "You hit the nail on the head with that comment."},
+            {"target": "No pienso tirar la toalla ahora.", "english": "I don't intend to throw in the towel now."}
+          ],
+          "answers": {"mc": "to put your foot in it", "fill_prompt": "No pienso ___ ahora.", "fill": "tirar la toalla", "open": "Metí la pata al preguntar por su exmarido.", "translation": "Con ese comentario diste en el clavo."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "register": {
+          "title": "Choosing the right register",
+          "focus_skill": "grammar",
+          "vocabulary": [
+            {"target": "le agradecería", "english": "I would be grateful to you"},
+            {"target": "atentamente", "english": "yours sincerely"},
+            {"target": "solicitar", "english": "to request"},
+            {"target": "echar una mano", "english": "to lend a hand"},
+            {"target": "en relación con", "english": "regarding"}
+          ],
+          "grammar": "In formal writing, use usted forms and the conditional to soften a request: le agradecería que me respondiera.",
+          "examples": [
+            {"target": "Le agradecería que me enviara el informe.", "english": "I would be grateful if you would send me the report."},
+            {"target": "Le escribo en relación con la oferta publicada.", "english": "I am writing to you regarding the published offer."},
+            {"target": "Oye, ¿me puedes echar una mano?", "english": "Hey, can you lend me a hand?"}
+          ],
+          "answers": {"mc": "I would be grateful to you", "fill_prompt": "___ que me enviara el informe.", "fill": "Le agradecería", "open": "Le agradecería que me enviara el informe.", "translation": "Le escribo en relación con la oferta publicada."},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
+      "conversation": [
+        {"topic": "politics and civic life", "complexity": "advanced", "opening": "Analicemos una idea: ¿deberian los gobiernos regular mas la inteligencia artificial?", "support": "Balance two sides of the argument.", "keywords": ["gobierno", "regular", "inteligencia", "artificial", "riesgo", "beneficio"]},
+        {"topic": "nuance", "complexity": "advanced", "opening": "¿Hasta qué punto se puede ser sincero sin resultar hiriente?", "support": "Qualify your view with hasta cierto punto or más bien.", "keywords": ["cierto punto", "sincero", "matiz", "aunque"]},
+        {"topic": "persuasion", "complexity": "advanced", "opening": "Convénceme de cambiar una costumbre que perjudica al medio ambiente.", "support": "Answer one objection as well as giving your reasons.", "keywords": ["convencer", "medio ambiente", "por mucho que", "merece"]}
+      ]
     },
     "C2": {
       "topic_order": ["subtle humor", "literary analysis", "specialized vocabulary", "rhetoric", "native-speed synthesis"],
       "default_topic": "subtle humor",
-      "topics": {},
-      "conversation": [{"topic": "environmental policy", "complexity": "near-native", "opening": "Defiende una postura matizada: ¿como equilibrarias crecimiento economico y proteccion ambiental?", "support": "Use nuance, concession, and a concrete policy example.", "keywords": ["economico", "ambiental", "matiz", "politica", "equilibrio"]}]
+      "topics": {
+        "subtle humor": {
+          "title": "Subtle humor and irony",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "la ironía", "english": "the irony"},
+            {"target": "el doble sentido", "english": "the double meaning"},
+            {"target": "tomar el pelo", "english": "to pull someone's leg"},
+            {"target": "con retranca", "english": "with sly humor"},
+            {"target": "menuda sorpresa", "english": "what a surprise"}
+          ],
+          "grammar": "Spanish irony often uses exaggerated praise or menudo/vaya + noun: menuda ayuda, vaya puntería.",
+          "examples": [
+            {"target": "Menuda sorpresa: el lunes también se trabaja.", "english": "What a surprise: we work on Mondays too."},
+            {"target": "No te enfades, te estaba tomando el pelo.", "english": "Don't get angry, I was pulling your leg."},
+            {"target": "El chiste funciona gracias al doble sentido.", "english": "The joke works thanks to the double meaning."}
+          ],
+          "answers": {"mc": "the irony", "fill_prompt": "___: el lunes también se trabaja.", "fill": "Menuda sorpresa", "open": "Menuda sorpresa: el lunes también se trabaja.", "translation": "No te enfades, te estaba tomando el pelo."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "literary analysis": {
+          "title": "Literary analysis",
+          "focus_skill": "reading",
+          "vocabulary": [
+            {"target": "la voz narrativa", "english": "the narrative voice"},
+            {"target": "el trasfondo", "english": "the underlying context"},
+            {"target": "evocar", "english": "to evoke"},
+            {"target": "el desenlace", "english": "the denouement"},
+            {"target": "la metáfora", "english": "the metaphor"}
+          ],
+          "grammar": "Use the literary present to discuss a text: el narrador oculta, la autora sugiere.",
+          "examples": [
+            {"target": "La voz narrativa oculta más de lo que revela.", "english": "The narrative voice hides more than it reveals."},
+            {"target": "La lluvia evoca una infancia perdida.", "english": "The rain evokes a lost childhood."},
+            {"target": "El desenlace deja al lector sin certezas.", "english": "The denouement leaves the reader without certainties."}
+          ],
+          "answers": {"mc": "the narrative voice", "fill_prompt": "___ oculta más de lo que revela.", "fill": "La voz narrativa", "open": "La voz narrativa oculta más de lo que revela.", "translation": "La lluvia evoca una infancia perdida."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "specialized vocabulary": {
+          "title": "Specialized vocabulary",
+          "focus_skill": "vocabulary",
+          "vocabulary": [
+            {"target": "el marco jurídico", "english": "the legal framework"},
+            {"target": "paliar", "english": "to alleviate"},
+            {"target": "la rentabilidad", "english": "the profitability"},
+            {"target": "vinculante", "english": "binding"},
+            {"target": "subsanar", "english": "to rectify"}
+          ],
+          "grammar": "Turn dense verbs into nouns to condense technical prose: se redujo el gasto becomes la reducción del gasto.",
+          "examples": [
+            {"target": "El acuerdo no es vinculante para las partes.", "english": "The agreement is not binding on the parties."},
+            {"target": "La reforma pretende paliar la escasez de agua.", "english": "The reform aims to alleviate the water shortage."},
+            {"target": "Disponen de diez días para subsanar el error.", "english": "They have ten days to rectify the error."}
+          ],
+          "answers": {"mc": "the legal framework", "fill_prompt": "La reforma pretende ___ la escasez de agua.", "fill": "paliar", "open": "El acuerdo no es vinculante para las partes.", "translation": "La reforma pretende paliar la escasez de agua."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "rhetoric": {
+          "title": "Rhetorical devices",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "la pregunta retórica", "english": "the rhetorical question"},
+            {"target": "hacer hincapié en", "english": "to emphasize"},
+            {"target": "dicho de otro modo", "english": "put another way"},
+            {"target": "huelga decir", "english": "needless to say"},
+            {"target": "el hilo conductor", "english": "the common thread"}
+          ],
+          "grammar": "Repeat an opening structure to build rhythm: ni el miedo, ni la prisa, ni el cansancio.",
+          "examples": [
+            {"target": "Huelga decir que nadie esperaba este resultado.", "english": "Needless to say, no one expected this result."},
+            {"target": "Dicho de otro modo, callar también es decidir.", "english": "Put another way, staying silent is also deciding."},
+            {"target": "La autora hace hincapié en la memoria colectiva.", "english": "The author emphasizes collective memory."}
+          ],
+          "answers": {"mc": "the rhetorical question", "fill_prompt": "___, callar también es decidir.", "fill": "Dicho de otro modo", "open": "Huelga decir que nadie esperaba este resultado.", "translation": "Dicho de otro modo, callar también es decidir."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "native-speed synthesis": {
+          "title": "Synthesizing at native speed",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "en resumidas cuentas", "english": "in short"},
+            {"target": "de ahí que", "english": "hence"},
+            {"target": "a grandes rasgos", "english": "in broad terms"},
+            {"target": "desprenderse de", "english": "to follow from"},
+            {"target": "ir al grano", "english": "to get to the point"}
+          ],
+          "grammar": "Condense sources with nominal links such as de ahí que + subjunctive: de ahí que resulte tan polémico.",
+          "examples": [
+            {"target": "En resumidas cuentas, ambos autores defienden lo mismo.", "english": "In short, both authors defend the same thing."},
+            {"target": "Apenas hay datos; de ahí que resulte tan polémico.", "english": "There is hardly any data; hence it is so controversial."},
+            {"target": "Voy al grano: el plan no es viable.", "english": "I'll get to the point: the plan isn't viable."}
+          ],
+          "answers": {"mc": "in short", "fill_prompt": "___, ambos autores defienden lo mismo.", "fill": "En resumidas cuentas", "open": "En resumidas cuentas, ambos autores defienden lo mismo.", "translation": "Apenas hay datos; de ahí que resulte tan polémico."},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
+      "conversation": [
+        {"topic": "environmental policy", "complexity": "near-native", "opening": "Defiende una postura matizada: ¿como equilibrarias crecimiento economico y proteccion ambiental?", "support": "Use nuance, concession, and a concrete policy example.", "keywords": ["economico", "ambiental", "matiz", "politica", "equilibrio"]},
+        {"topic": "subtle humor", "complexity": "near-native", "opening": "¿Qué tipo de humor de tu cultura se pierde por completo al traducirlo?", "support": "Explain the joke's double meaning, not only its words.", "keywords": ["humor", "ironia", "doble sentido", "traducir"]},
+        {"topic": "rhetoric", "complexity": "near-native", "opening": "¿Qué discurso te ha marcado y qué recursos lo hacían eficaz?", "support": "Name one device and its effect on the listener.", "keywords": ["discurso", "recurso", "hincapie", "publico"]}
+      ]
     }
   },
   "generic": {

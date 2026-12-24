@@ -191,9 +191,15 @@ class Learner:
     def bridge_model(self, topic):
         return next(r[2] for r in self.corpus.GOOD[self.lang])
 
+    def starter_words(self):
+        generic = self.curriculum._load_language(self.lang.lower())["generic"]
+        return {norm(row[key]) for part in ("vocabulary", "examples") for row in generic[part] for key in ("target", "english")}
+
     def answer(self, question, level, taught):
         b, q = self.behaviour, question
         d = LEVELS.index(q.get("level") or level) if (q.get("level") or level) in LEVELS else 0
+        if norm(q["answer"]) in self.starter_words():
+            d = 0  # Starter words are easy whatever level label the app puts on them.
         slope, untaught, taught_bonus = LEARNER_MODELS[self.spec["model"]]
         p = sigmoid(slope * (self.theta - d) + untaught + (taught_bonus if taught else 0))
         if b in LOW_EFFORT:
@@ -305,6 +311,8 @@ class Learner:
             self.out["crashes"].append(f"lesson_start: invalid level {lesson['level']!r} reached the lesson")
             lesson = {**lesson, "level": "A1"}
         homes = [LEVELS.index(lv) for lv, ts in by_level.items() if topic_key(topic) in {topic_key(t) for t in ts}]
+        self.out["starter_lessons"] = self.out.get("starter_lessons", 0) + (
+            lesson["level"] not in ("A1", "A2") and {norm(v[0]) for v in lesson["vocabulary"]} <= self.starter_words())
         self.out["lessons"].append({"topic": topic_key(topic), "source": lesson["selection_source"], "level": lesson["level"],
                                     "below": (LEVELS.index(lesson["level"]) - max(homes)) if homes else 0})
         answers = {norm(q["answer"]) for q in quiz}
@@ -614,6 +622,7 @@ def summarize(rows, placement_only=False):
     s["longest same-topic run (median / max)"] = f"{statistics.median(longest_run([x['topic'] for x in l]) for l in ls)} / {max(longest_run([x['topic'] for x in l]) for l in ls)}"
     upper = [x for r in honest for x in r["lessons"] if x["level"] not in ("A1", "A2")]
     s["B1+ lessons on topics from a lower level %"] = pct(sum(x["below"] > 0 for x in upper), len(upper))
+    s["B1+ lessons that teach beginner starter words %"] = pct(sum(r.get("starter_lessons", 0) for r in honest), len(upper))
     for lang in LANGS:
         sel = [x for r in honest for x in r["lessons"] if x["level"] not in ("A1", "A2") and r["spec"]["lang"] == lang and r["spec"]["behaviour"] != "polyglot"]
         s[f"B1+ lessons on topics from a lower level, {lang} %"] = pct(sum(x["below"] > 0 for x in sel), len(sel))

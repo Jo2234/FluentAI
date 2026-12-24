@@ -80,5 +80,29 @@ Same simulator, before (977d1d8) and after. Default model: 20 sessions; gradual 
 
 - Decision: nine questions, scored by total with a guessing correction. It prefers starting an A2 learner low, since three perfect quizzes move them up. Final level accuracy after the journeys did not improve.
 - "Named" now also counts quoting the learner's own wrong sentence; the reason does not reveal the correction before the quiz.
-- French and Hindi content stops at B1, so B2+ learners there still get lower-level topics in over half of default-model lessons. Selection cannot fix that.
+- (Fixed below.) French and Hindi content stops at B1, so B2+ learners there still get lower-level topics in over half of default-model lessons. Selection cannot fix that.
 - Correction: the first run's "7.6% of correct placement sentences rejected" was a simulator error. Placement already ignored those local rejections; the measured rate is 0%.
+
+### Follow-up: missing lessons and quiz quality (2026-12-25)
+
+An audit of the content itself (`scripts/quiz_audit.py`) found that 21 declared topics had no lesson: Spanish B2-C2 and French/Hindi B1. They silently served beginner starter words such as "bonjour". OpenAI normally rewrites a lesson, but placement never does, and a failed call fell back to the starter words.
+
+| Question audit, every topic, 6 visits | 60fdeb1 | After |
+| --- | --- | --- |
+| Topics serving starter words | 21 of 74 | 0 of 104 |
+| Typed answers copyable from another question | 66.7% | 0% |
+| Multiple choice with fewer than two believable wrong options | 100% | 0% |
+| Lesson words ever asked | 40.3% | 100% |
+| Same quiz twice in a row | 100% | 0.2% |
+
+| Journeys (60fdeb1 -> after) | Default | Gradual | Sharp |
+| --- | --- | --- | --- |
+| Placement exact | 82.5 -> 85.7% | 79.9 -> 83.6% | 77.8 -> 88.9% |
+| Final level within one of the truth | 75.1 -> 98.9% | 88.4 -> 88.9% | 87.3 -> 97.9% |
+| B1+ lessons on lower-level topics | 57.1 -> 12.9% | 37.8 -> 7.3% | 44.2 -> 9.6% |
+| Final level bias, true C1-C2 | 0.29 -> -0.14 | -0.76 -> -1.37 | -0.25 -> -0.53 |
+
+- Correction: earlier runs believed the level label on starter words, so the French/Hindi placement and the final-level figures above this section were too good. The simulator now treats starter words as A1.
+- The simulator never rewrites lessons, so journeys show the no-OpenAI content. With OpenAI working, starter-word lessons were rarer than here.
+- The 51 new lessons and 22 conversation openings are AI drafts (`review_status` in the JSON). A fluent speaker has not checked them.
+- Worse: under the gradual model, C1-C2 learners now end further below their level, because promotion no longer comes from beginner questions.

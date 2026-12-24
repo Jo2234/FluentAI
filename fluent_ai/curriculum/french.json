@@ -327,11 +327,387 @@
     "B1": {
       "topic_order": ["opinions", "storytelling", "future_plans"],
       "default_topic": "opinions",
-      "topics": {},
+      "topics": {
+        "opinions": {
+          "title": "Giving opinions with reasons",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "à mon avis", "english": "in my opinion"},
+            {"target": "je trouve que", "english": "I find that"},
+            {"target": "parce que", "english": "because"},
+            {"target": "par contre", "english": "however"},
+            {"target": "ça vaut la peine", "english": "it's worth it"}
+          ],
+          "grammar": "Use je pense que + indicative, but je ne pense pas que + subjunctive: je ne pense pas que ce soit vrai.",
+          "examples": [
+            {"target": "À mon avis, les conversations aident beaucoup.", "english": "In my opinion, conversations help a lot."},
+            {"target": "Je trouve que les vidéos sont plus claires.", "english": "I find that videos are clearer."},
+            {"target": "C'est difficile ; par contre, ça vaut la peine.", "english": "It's difficult; however, it's worth it."}
+          ],
+          "answers": {"mc": "in my opinion", "fill_prompt": "___, les conversations aident beaucoup.", "fill": "À mon avis", "open": "À mon avis, les conversations aident beaucoup.", "translation": "Je trouve que les vidéos sont plus claires."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "storytelling": {
+          "title": "Telling a story",
+          "focus_skill": "grammar",
+          "vocabulary": [
+            {"target": "au début", "english": "at the beginning"},
+            {"target": "soudain", "english": "suddenly"},
+            {"target": "pendant que", "english": "while"},
+            {"target": "finalement", "english": "finally"},
+            {"target": "il y avait", "english": "there was"}
+          ],
+          "grammar": "Use the imparfait for the background and the passé composé for events: il pleuvait quand je suis arrivé.",
+          "examples": [
+            {"target": "Au début, il y avait peu de monde.", "english": "At the beginning, there weren't many people."},
+            {"target": "Soudain, quelqu'un a frappé à la porte.", "english": "Suddenly, someone knocked on the door."},
+            {"target": "Finalement, nous avons bien ri.", "english": "In the end, we had a good laugh."}
+          ],
+          "answers": {"mc": "at the beginning", "fill_prompt": "___, il y avait peu de monde.", "fill": "Au début", "open": "Au début, il y avait peu de monde.", "translation": "Soudain, quelqu'un a frappé à la porte."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "future_plans": {
+          "title": "Future plans",
+          "focus_skill": "conjugations",
+          "vocabulary": [
+            {"target": "l'année prochaine", "english": "next year"},
+            {"target": "j'ai l'intention de", "english": "I intend to"},
+            {"target": "dès que", "english": "as soon as"},
+            {"target": "un objectif", "english": "a goal"},
+            {"target": "je voyagerai", "english": "I will travel"}
+          ],
+          "grammar": "Use the future after quand when the meaning is future: quand j'aurai le temps, je voyagerai.",
+          "examples": [
+            {"target": "L'année prochaine, je changerai de travail.", "english": "Next year, I will change jobs."},
+            {"target": "J'ai l'intention de suivre un cours du soir.", "english": "I intend to take an evening class."},
+            {"target": "Je t'appellerai dès que j'aurai la réponse.", "english": "I will call you as soon as I have the answer."}
+          ],
+          "answers": {"mc": "next year", "fill_prompt": "___, je changerai de travail.", "fill": "L'année prochaine", "open": "L'année prochaine, je changerai de travail.", "translation": "J'ai l'intention de suivre un cours du soir."},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
       "conversation": [
         {"topic": "opinions", "complexity": "intermediate", "opening": "Donne-moi ton avis : tu préfères apprendre avec des vidéos, de la musique ou des conversations ? Pourquoi ?", "support": "Use je pense que plus parce que.", "keywords": ["pense", "prefere", "parce", "avis"]},
         {"topic": "storytelling", "complexity": "intermediate", "opening": "Raconte une petite histoire sur un moment où tu as appris quelque chose.", "support": "Use au début, ensuite, and finalement.", "keywords": ["debut", "ensuite", "finalement", "appris"]},
         {"topic": "future_plans", "complexity": "intermediate", "opening": "Quels sont tes objectifs pour l'année prochaine ?", "support": "Use je vais, j'aimerais, or je voudrais.", "keywords": ["objectif", "annee", "vais", "voudrais"]}
+      ]
+    },
+    "B2": {
+      "topic_order": ["debate", "professional_goals", "culture", "problem_solving", "hypotheticals"],
+      "default_topic": "debate",
+      "topics": {
+        "debate": {
+          "title": "Debating both sides",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "je suis d'accord", "english": "I agree"},
+            {"target": "en revanche", "english": "on the other hand"},
+            {"target": "un argument", "english": "an argument"},
+            {"target": "bien que", "english": "although"},
+            {"target": "ça ne me convainc pas", "english": "it doesn't convince me"}
+          ],
+          "grammar": "Use bien que + subjunctive to concede a point: bien que ce soit cher, c'est utile.",
+          "examples": [
+            {"target": "Je suis d'accord en partie, mais il manque un chiffre.", "english": "I partly agree, but a figure is missing."},
+            {"target": "Bien que ce soit cher, le train reste utile.", "english": "Although it is expensive, the train is still useful."},
+            {"target": "Les villes gagnent ; en revanche, les villages perdent.", "english": "Cities win; on the other hand, villages lose."}
+          ],
+          "answers": {"mc": "I agree", "fill_prompt": "___ en partie, mais il manque un chiffre.", "fill": "Je suis d'accord", "open": "Je suis d'accord en partie, mais il manque un chiffre.", "translation": "Bien que ce soit cher, le train reste utile."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "professional_goals": {
+          "title": "Professional goals",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "une promotion", "english": "a promotion"},
+            {"target": "le poste", "english": "the position"},
+            {"target": "à long terme", "english": "in the long term"},
+            {"target": "relever un défi", "english": "to take on a challenge"},
+            {"target": "depuis trois ans", "english": "for three years"}
+          ],
+          "grammar": "Use the present with depuis for something still going on: je travaille ici depuis trois ans.",
+          "examples": [
+            {"target": "Je travaille dans la vente depuis trois ans.", "english": "I have been working in sales for three years."},
+            {"target": "À long terme, j'aimerais diriger une équipe.", "english": "In the long term, I would like to lead a team."},
+            {"target": "Ce poste me permettrait de relever un défi.", "english": "This position would let me take on a challenge."}
+          ],
+          "answers": {"mc": "a promotion", "fill_prompt": "___, j'aimerais diriger une équipe.", "fill": "À long terme", "open": "Je travaille dans la vente depuis trois ans.", "translation": "À long terme, j'aimerais diriger une équipe."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "culture": {
+          "title": "Comparing cultures",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "une coutume", "english": "a custom"},
+            {"target": "contrairement à", "english": "unlike"},
+            {"target": "avoir l'habitude de", "english": "to be used to"},
+            {"target": "un malentendu", "english": "a misunderstanding"},
+            {"target": "les racines", "english": "the roots"}
+          ],
+          "grammar": "Use contrairement à + noun to contrast: contrairement à mon pays, ici on dîne tard.",
+          "examples": [
+            {"target": "Contrairement à mon pays, on se fait la bise ici.", "english": "Unlike in my country, people greet each other with a kiss here."},
+            {"target": "Un simple geste peut créer un malentendu.", "english": "A simple gesture can create a misunderstanding."},
+            {"target": "Cette coutume a des racines très anciennes.", "english": "This custom has very old roots."}
+          ],
+          "answers": {"mc": "a custom", "fill_prompt": "___ mon pays, on se fait la bise ici.", "fill": "Contrairement à", "open": "Contrairement à mon pays, on se fait la bise ici.", "translation": "Un simple geste peut créer un malentendu."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "problem_solving": {
+          "title": "Solving problems",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "un inconvénient", "english": "a drawback"},
+            {"target": "résoudre", "english": "to solve"},
+            {"target": "au lieu de", "english": "instead of"},
+            {"target": "se mettre d'accord", "english": "to come to an agreement"},
+            {"target": "une panne", "english": "a breakdown"}
+          ],
+          "grammar": "Use pour que + subjunctive when the two subjects differ: je t'écris pour que tu saches.",
+          "examples": [
+            {"target": "Au lieu de nous plaindre, cherchons une solution.", "english": "Instead of complaining, let's look for a solution."},
+            {"target": "Les voisins ont fini par se mettre d'accord.", "english": "The neighbors ended up coming to an agreement."},
+            {"target": "Il faut comprendre la cause pour résoudre le problème.", "english": "You have to understand the cause to solve the problem."}
+          ],
+          "answers": {"mc": "a drawback", "fill_prompt": "Il faut comprendre la cause pour ___ le problème.", "fill": "résoudre", "open": "Au lieu de nous plaindre, cherchons une solution.", "translation": "Les voisins ont fini par se mettre d'accord."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "hypotheticals": {
+          "title": "Hypothetical situations",
+          "focus_skill": "grammar",
+          "vocabulary": [
+            {"target": "si j'avais", "english": "if I had"},
+            {"target": "à ta place", "english": "if I were you"},
+            {"target": "il aurait fallu", "english": "it would have been necessary"},
+            {"target": "à moins que", "english": "unless"},
+            {"target": "au cas où", "english": "in case"}
+          ],
+          "grammar": "For unreal situations use si + imparfait, then the conditional. Never put the conditional right after si.",
+          "examples": [
+            {"target": "Si j'avais plus de temps, j'apprendrais le piano.", "english": "If I had more time, I would learn the piano."},
+            {"target": "À ta place, je lui parlerais aujourd'hui.", "english": "If I were you, I would talk to him today."},
+            {"target": "Prends un parapluie au cas où il pleuvrait.", "english": "Take an umbrella in case it rains."}
+          ],
+          "answers": {"mc": "if I had", "fill_prompt": "___ plus de temps, j'apprendrais le piano.", "fill": "Si j'avais", "open": "Si j'avais plus de temps, j'apprendrais le piano.", "translation": "À ta place, je lui parlerais aujourd'hui."},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
+      "conversation": [
+        {"topic": "debate", "complexity": "upper-intermediate", "opening": "Faut-il interdire les voitures dans le centre des grandes villes ?", "support": "Concede one point with bien que or en revanche.", "keywords": ["voitures", "ville", "revanche", "accord", "pollution"]},
+        {"topic": "culture", "complexity": "upper-intermediate", "opening": "Quelle coutume de ton pays surprendrait le plus un étranger ?", "support": "Compare with contrairement à.", "keywords": ["coutume", "pays", "contrairement", "etranger"]},
+        {"topic": "problem solving", "complexity": "upper-intermediate", "opening": "Raconte un problème difficile que tu as résolu. Comment as-tu fait ?", "support": "Explain the cause, then your solution.", "keywords": ["probleme", "solution", "cause", "resolu"]}
+      ]
+    },
+    "C1": {
+      "topic_order": ["nuance", "persuasion", "academic_discussion", "idioms", "register"],
+      "default_topic": "nuance",
+      "topics": {
+        "nuance": {
+          "title": "Expressing nuance",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "une nuance", "english": "a nuance"},
+            {"target": "plutôt", "english": "rather"},
+            {"target": "dans une certaine mesure", "english": "to a certain extent"},
+            {"target": "pour ainsi dire", "english": "so to speak"},
+            {"target": "laisser entendre", "english": "to imply"}
+          ],
+          "grammar": "Use ce n'est pas que + subjunctive, mais to correct an impression: ce n'est pas que je refuse, mais j'hésite.",
+          "examples": [
+            {"target": "Ce n'est pas faux, mais il manque une nuance.", "english": "It's not wrong, but a nuance is missing."},
+            {"target": "Dans une certaine mesure, je partage votre inquiétude.", "english": "To a certain extent, I share your concern."},
+            {"target": "Son silence laisse entendre qu'elle hésite.", "english": "Her silence implies that she is hesitating."}
+          ],
+          "answers": {"mc": "a nuance", "fill_prompt": "Ce n'est pas faux, mais il manque ___.", "fill": "une nuance", "open": "Ce n'est pas faux, mais il manque une nuance.", "translation": "Dans une certaine mesure, je partage votre inquiétude."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "persuasion": {
+          "title": "Persuading an audience",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "il convient de", "english": "it is appropriate to"},
+            {"target": "remettre en question", "english": "to call into question"},
+            {"target": "convaincant", "english": "convincing"},
+            {"target": "réfuter", "english": "to refute"},
+            {"target": "faire appel à", "english": "to appeal to"}
+          ],
+          "grammar": "Use quel que soit + noun to dismiss an obstacle, with agreement: quelles que soient les difficultés.",
+          "examples": [
+            {"target": "Personne n'a pu réfuter cette conclusion.", "english": "No one has been able to refute this conclusion."},
+            {"target": "Quel que soit le coût, l'éducation reste une priorité.", "english": "Whatever the cost, education remains a priority."},
+            {"target": "Il convient de rappeler un fait essentiel.", "english": "It is appropriate to recall an essential fact."}
+          ],
+          "answers": {"mc": "it is appropriate to", "fill_prompt": "___ rappeler un fait essentiel.", "fill": "Il convient de", "open": "Personne n'a pu réfuter cette conclusion.", "translation": "Quel que soit le coût, l'éducation reste une priorité."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "academic_discussion": {
+          "title": "Academic discussion",
+          "focus_skill": "reading",
+          "vocabulary": [
+            {"target": "une démarche", "english": "an approach"},
+            {"target": "mettre en évidence", "english": "to bring to light"},
+            {"target": "à la suite de", "english": "following"},
+            {"target": "les résultats", "english": "the results"},
+            {"target": "en définitive", "english": "ultimately"}
+          ],
+          "grammar": "Use the pronoun dont for a complement introduced by de: une théorie dont on parle beaucoup.",
+          "examples": [
+            {"target": "L'étude met en évidence un lien inattendu.", "english": "The study brings to light an unexpected link."},
+            {"target": "À la suite de la crise, la loi a été modifiée.", "english": "Following the crisis, the law was changed."},
+            {"target": "En définitive, l'échantillon est trop réduit.", "english": "Ultimately, the sample is too small."}
+          ],
+          "answers": {"mc": "an approach", "fill_prompt": "___ la crise, la loi a été modifiée.", "fill": "À la suite de", "open": "L'étude met en évidence un lien inattendu.", "translation": "À la suite de la crise, la loi a été modifiée."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "idioms": {
+          "title": "Idioms in context",
+          "focus_skill": "vocabulary",
+          "vocabulary": [
+            {"target": "mettre les pieds dans le plat", "english": "to put your foot in it"},
+            {"target": "tomber dans les pommes", "english": "to faint"},
+            {"target": "poser un lapin", "english": "to stand someone up"},
+            {"target": "avoir le cafard", "english": "to feel down"},
+            {"target": "jeter l'éponge", "english": "to throw in the towel"}
+          ],
+          "grammar": "Conjugate the verb of an idiom normally, but keep the rest fixed: j'ai mis les pieds dans le plat.",
+          "examples": [
+            {"target": "Il a failli tomber dans les pommes.", "english": "He almost fainted."},
+            {"target": "Elle m'a posé un lapin hier soir.", "english": "She stood me up last night."},
+            {"target": "Je ne vais pas jeter l'éponge maintenant.", "english": "I'm not going to throw in the towel now."}
+          ],
+          "answers": {"mc": "to put your foot in it", "fill_prompt": "Il a failli ___.", "fill": "tomber dans les pommes", "open": "Il a failli tomber dans les pommes.", "translation": "Elle m'a posé un lapin hier soir."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "register": {
+          "title": "Choosing the right register",
+          "focus_skill": "grammar",
+          "vocabulary": [
+            {"target": "je vous saurais gré de", "english": "I would be grateful if you would"},
+            {"target": "cordialement", "english": "kind regards"},
+            {"target": "solliciter", "english": "to request"},
+            {"target": "filer un coup de main", "english": "to lend a hand"},
+            {"target": "concernant", "english": "regarding"}
+          ],
+          "grammar": "In formal letters, soften requests with the conditional and vous: je vous serais reconnaissant de bien vouloir répondre.",
+          "examples": [
+            {"target": "Je vous saurais gré de me transmettre le rapport.", "english": "I would be grateful if you would send me the report."},
+            {"target": "Je vous écris concernant l'offre publiée hier.", "english": "I am writing to you regarding the offer published yesterday."},
+            {"target": "Tu peux me filer un coup de main ?", "english": "Can you lend me a hand?"}
+          ],
+          "answers": {"mc": "I would be grateful if you would", "fill_prompt": "___ me transmettre le rapport.", "fill": "Je vous saurais gré de", "open": "Je vous saurais gré de me transmettre le rapport.", "translation": "Je vous écris concernant l'offre publiée hier."},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
+      "conversation": [
+        {"topic": "persuasion", "complexity": "advanced", "opening": "Les gouvernements devraient-ils réglementer davantage l'intelligence artificielle ?", "support": "Answer one objection as well as giving your reasons.", "keywords": ["gouvernement", "risque", "reglementer", "convaincant"]},
+        {"topic": "nuance", "complexity": "advanced", "opening": "Jusqu'où peut-on être sincère sans blesser les autres ?", "support": "Qualify your view with dans une certaine mesure or plutôt.", "keywords": ["sincere", "mesure", "plutot", "nuance"]},
+        {"topic": "register", "complexity": "advanced", "opening": "Quand passes-tu du tutoiement au vouvoiement, et pourquoi ?", "support": "Compare one formal and one informal situation.", "keywords": ["tutoyer", "vouvoyer", "formel", "situation"]}
+      ]
+    },
+    "C2": {
+      "topic_order": ["subtle_humor", "literary_analysis", "specialized_vocabulary", "rhetoric", "native_speed_synthesis"],
+      "default_topic": "subtle_humor",
+      "topics": {
+        "subtle_humor": {
+          "title": "Subtle humor and irony",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "une litote", "english": "an understatement"},
+            {"target": "le second degré", "english": "tongue-in-cheek humor"},
+            {"target": "un jeu de mots", "english": "a pun"},
+            {"target": "pince-sans-rire", "english": "deadpan"},
+            {"target": "se moquer de", "english": "to make fun of"}
+          ],
+          "grammar": "Understatement (la litote) is a common French device: ce n'est pas mal can mean it is very good.",
+          "examples": [
+            {"target": "Ne te vexe pas, c'était du second degré.", "english": "Don't be offended, it was tongue-in-cheek."},
+            {"target": "Ce titre repose sur un jeu de mots intraduisible.", "english": "This title relies on an untranslatable pun."},
+            {"target": "Son ton pince-sans-rire a dérouté le public.", "english": "His deadpan tone confused the audience."}
+          ],
+          "answers": {"mc": "an understatement", "fill_prompt": "Ce titre repose sur ___ intraduisible.", "fill": "un jeu de mots", "open": "Ne te vexe pas, c'était du second degré.", "translation": "Ce titre repose sur un jeu de mots intraduisible."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "literary_analysis": {
+          "title": "Literary analysis",
+          "focus_skill": "reading",
+          "vocabulary": [
+            {"target": "le narrateur", "english": "the narrator"},
+            {"target": "en filigrane", "english": "implicitly"},
+            {"target": "évoquer", "english": "to evoke"},
+            {"target": "le dénouement", "english": "the denouement"},
+            {"target": "une métaphore filée", "english": "an extended metaphor"}
+          ],
+          "grammar": "Use the literary present to discuss a text, and recognize the passé simple in it: il fut, elle dit, ils vinrent.",
+          "examples": [
+            {"target": "Le narrateur cache plus qu'il ne révèle.", "english": "The narrator hides more than he reveals."},
+            {"target": "La critique sociale apparaît en filigrane.", "english": "The social criticism appears implicitly."},
+            {"target": "Le dénouement laisse le lecteur dans le doute.", "english": "The denouement leaves the reader in doubt."}
+          ],
+          "answers": {"mc": "the narrator", "fill_prompt": "___ cache plus qu'il ne révèle.", "fill": "Le narrateur", "open": "Le narrateur cache plus qu'il ne révèle.", "translation": "La critique sociale apparaît en filigrane."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "specialized_vocabulary": {
+          "title": "Specialized vocabulary",
+          "focus_skill": "vocabulary",
+          "vocabulary": [
+            {"target": "le cadre juridique", "english": "the legal framework"},
+            {"target": "pallier", "english": "to compensate for"},
+            {"target": "la rentabilité", "english": "the profitability"},
+            {"target": "contraignant", "english": "binding"},
+            {"target": "une dérogation", "english": "an exemption"}
+          ],
+          "grammar": "Condense technical prose with nouns: on a réduit les dépenses becomes la réduction des dépenses.",
+          "examples": [
+            {"target": "L'accord n'est pas contraignant pour les parties.", "english": "The agreement is not binding on the parties."},
+            {"target": "Cette mesure vise à pallier le manque de personnel.", "english": "This measure aims to compensate for the staff shortage."},
+            {"target": "L'entreprise a obtenu une dérogation temporaire.", "english": "The company obtained a temporary exemption."}
+          ],
+          "answers": {"mc": "the legal framework", "fill_prompt": "Cette mesure vise à ___ le manque de personnel.", "fill": "pallier", "open": "L'accord n'est pas contraignant pour les parties.", "translation": "Cette mesure vise à pallier le manque de personnel."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "rhetoric": {
+          "title": "Rhetorical devices",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "une question rhétorique", "english": "a rhetorical question"},
+            {"target": "mettre l'accent sur", "english": "to emphasize"},
+            {"target": "autrement dit", "english": "in other words"},
+            {"target": "il va sans dire que", "english": "it goes without saying that"},
+            {"target": "le fil conducteur", "english": "the common thread"}
+          ],
+          "grammar": "Use encore faut-il que + subjunctive to add a condition elegantly: encore faut-il que chacun participe.",
+          "examples": [
+            {"target": "Il va sans dire que personne n'attendait ce résultat.", "english": "It goes without saying that no one expected this result."},
+            {"target": "Autrement dit, se taire, c'est déjà choisir.", "english": "In other words, staying silent is already choosing."},
+            {"target": "La mémoire est le fil conducteur du discours.", "english": "Memory is the common thread of the speech."}
+          ],
+          "answers": {"mc": "a rhetorical question", "fill_prompt": "___, se taire, c'est déjà choisir.", "fill": "Autrement dit", "open": "Il va sans dire que personne n'attendait ce résultat.", "translation": "Autrement dit, se taire, c'est déjà choisir."},
+          "review_status": "AI draft; needs a fluent speaker"
+        },
+        "native_speed_synthesis": {
+          "title": "Synthesizing at native speed",
+          "focus_skill": "speaking",
+          "vocabulary": [
+            {"target": "en somme", "english": "in short"},
+            {"target": "d'où", "english": "hence"},
+            {"target": "dans les grandes lignes", "english": "in broad terms"},
+            {"target": "découler de", "english": "to follow from"},
+            {"target": "aller droit au but", "english": "to get straight to the point"}
+          ],
+          "grammar": "Link a consequence with d'où + noun: peu de données, d'où la controverse.",
+          "examples": [
+            {"target": "En somme, les deux auteurs défendent la même thèse.", "english": "In short, both authors defend the same thesis."},
+            {"target": "Les données sont rares, d'où la controverse.", "english": "Data is scarce, hence the controversy."},
+            {"target": "Je vais aller droit au but : le projet n'est pas viable.", "english": "I'll get straight to the point: the project isn't viable."}
+          ],
+          "answers": {"mc": "in short", "fill_prompt": "___, les deux auteurs défendent la même thèse.", "fill": "En somme", "open": "En somme, les deux auteurs défendent la même thèse.", "translation": "Les données sont rares, d'où la controverse."},
+          "review_status": "AI draft; needs a fluent speaker"
+        }
+      },
+      "conversation": [
+        {"topic": "subtle humor", "complexity": "near-native", "opening": "Quel type d'humour de ta culture se perd complètement à la traduction ?", "support": "Explain the joke's double meaning, not only its words.", "keywords": ["humour", "second degre", "traduction", "jeu de mots"]},
+        {"topic": "rhetoric", "complexity": "near-native", "opening": "Quel discours t'a marqué, et quels procédés le rendaient efficace ?", "support": "Name one device and its effect on the listener.", "keywords": ["discours", "procede", "accent", "public"]},
+        {"topic": "native speed synthesis", "complexity": "near-native", "opening": "Résume un débat actuel dans ton pays en présentant les deux camps en trois phrases.", "support": "Condense with en somme and d'où.", "keywords": ["debat", "camp", "somme", "selon"]}
       ]
     }
   },

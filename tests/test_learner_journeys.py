@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
-from fluent_ai import agent, desktop_bridge as bridge
+from fluent_ai import agent, curriculum, desktop_bridge as bridge
 from fluent_ai.agent import QuizResult, choose_topic_with_reason, current_level, evaluate_answers, generate_lesson, generate_quiz, update_progress
 from fluent_ai.conversation import (
     apply_turn_progress,
@@ -241,7 +241,7 @@ class RepetitionTests(unittest.TestCase):
         profile_state(state)["current_level"] = "C1"
         conversation_memory(state)["next_conversation_goal"] = {"source": "lesson", "topic": "vocabulary", "skill": "vocabulary", "instruction": "Recycle vocabulary."}
         topic = choose_conversation_topic(state, False, None)
-        self.assertEqual(topic["topic"], "politics and civic life")
+        self.assertIn(topic["topic"], {"politics and civic life", "nuance", "persuasion"})
         self.assertEqual(topic["goal"]["instruction"], "Recycle vocabulary.")
 
 
@@ -305,12 +305,66 @@ class LanguageContentTests(unittest.TestCase):
                 self.assertEqual(lesson["topic"].replace("_", " "), "past tense")
                 self.assertIn(word, json.dumps(lesson["vocabulary"] + lesson["examples"], ensure_ascii=False).lower())
 
-    def test_levels_without_content_use_the_same_language(self):
-        for language in ("French", "Hindi"):
-            state = default_state(language)
-            profile_state(state)["current_level"] = "C1"
-            self.assertEqual({t["topic"] for t in conversation_topics_for(state, "C1")}, {"opinions", "storytelling", "future plans"})
-            self.assertIn(choose_topic_with_reason(state).topic, {"opinions", "storytelling", "future_plans"})
+    def test_every_level_has_its_own_content_in_every_language(self):
+        for language in ("Spanish", "French", "Hindi"):
+            starter = curriculum._topic_to_lesson(curriculum._load_language(language.lower())["generic"])
+            topics = curriculum.topics_by_level(language)
+            self.assertEqual(list(topics), ["A1", "A2", "B1", "B2", "C1", "C2"])
+            for level, names in topics.items():
+                state = default_state(language)
+                profile_state(state)["current_level"] = level
+                self.assertTrue(all(t["topic"] for t in conversation_topics_for(state, level)))
+                self.assertIn(level, curriculum.conversation_ladder(language))
+                for name in names:
+                    self.assertNotEqual(curriculum.topic_lesson(language, level, name)["vocabulary"], starter["vocabulary"], (language, level, name))
+
+    def test_level_without_topics_uses_the_nearest_one(self):
+        self.assertEqual(curriculum.nearest_level("C1", {"A1": 1, "B1": 1}), "B1")
+
+
+class QuizQualityTests(unittest.TestCase):
+    def quizzes(self, language, level, topic, visits=4):
+        bank = curriculum.topic_lesson(language, level, topic)
+        state = default_state(language)
+        lesson = {"language": language, "level": level, "topic": topic, "focus_skill": bank["focus_skill"], "difficulty": "steady",
+                  "vocabulary": bank["vocabulary"], "examples": bank["examples"], "source": "openai"}
+        return bank, [generate_quiz(state, lesson) for _ in range(visits)]
+
+    def test_no_question_gives_away_another_answer(self):
+        for language in ("Spanish", "French", "Hindi"):
+            for level, topics in curriculum.topics_by_level(language).items():
+                for topic in topics:
+                    _bank, quizzes = self.quizzes(language, level, topic, visits=2)
+                    for quiz in quizzes:
+                        self.assertEqual(agent._leaked_answers(quiz), 0, (language, level, topic))
+
+    def test_wrong_options_come_from_the_lesson(self):
+        bank, quizzes = self.quizzes("French", "A2", "shopping")
+        own = {text for pair in [*bank["vocabulary"], *bank["examples"]] for text in pair}
+        for quiz in quizzes:
+            for question in quiz:
+                self.assertLessEqual(set(question.get("choices", [])), own)
+
+    def test_return_visits_ask_other_words(self):
+        bank, quizzes = self.quizzes("Spanish", "A2", "shopping", visits=12)
+        asked = {question["answer"] for quiz in quizzes for question in quiz}
+        for word, meaning in bank["vocabulary"]:
+            self.assertTrue({word, meaning} & asked, word)
+
+    def test_short_model_lesson_still_makes_a_quiz(self):
+        lesson = {"language": "Hindi", "topic": "x", "difficulty": "steady", "vocabulary": [["एक", "one"]], "examples": [["एक।", "One."]]}
+        self.assertGreaterEqual(len(generate_quiz(default_state("Hindi"), lesson)), 5)
+
+    def test_offline_grading_needs_real_words(self):
+        question = {"type": "open_ended", "skill": "translation", "topic": "x", "prompt": "Translate", "answer": "Hable con mi amigo.",
+                    "keywords": ["hable", "amigo", "con"], "min_keywords": 2}
+        for text, right in (("Hablé con un amigo", True), ("con", False), ("contigo", False), ("amigo", False)):
+            self.assertEqual(evaluate_answers([question], [text])[0].correct, right, text)
+
+    def test_english_meaning_accepts_a_missing_article(self):
+        variants = agent._meaning_variants("the price")
+        self.assertIn("price", variants)
+        self.assertIn("hopefully", agent._meaning_variants("I wish / hopefully"))
 
 
 class TypingTests(unittest.TestCase):
