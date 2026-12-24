@@ -118,7 +118,7 @@ class RendererUITests(unittest.TestCase):
         self.assertIn('button id="placementSubmitBtn"', self.html)
         self.assertIn('div class="placement-result-container hidden" id="placementResult"', self.html)
         self.assertIn("Start as beginner instead", self.html)
-        self.assertIn("Quick placement check (2 min)", self.html)
+        self.assertIn("Quick placement check (3 min)", self.html)
         self.assertIn("Your local memory stays here.", self.html)
         self.assertIn("no raw audio or video", self.html)
         self.assertIn("Meet your tutor", self.html)

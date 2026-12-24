@@ -2250,7 +2250,7 @@
         <div class="placement-result-container hidden" id="placementResult"></div>
         <div class="placement-actions">
           <button class="ghost overlay-secondary" id="placementSkipBtn" type="button">Start as beginner instead</button>
-          <button id="placementSubmitBtn" type="button">Quick placement check (2 min)</button>
+          <button id="placementSubmitBtn" type="button">Quick placement check (3 min)</button>
         </div>
       </div>
     </div>
@@ -3212,13 +3212,13 @@
       );
       els.onboardingStage.querySelector("h2").id = "onboardingTitle";
       els.placementItems.replaceChildren(
-        block("Quick placement check (2 min)", [
+        block("Quick placement check (3 min)", [
           "A few quiz items plus optional written and conversation prompts."
         ], true)
       );
       els.placementSkipBtn.classList.remove("hidden");
       els.placementSkipBtn.textContent = "Start as beginner instead";
-      els.placementSubmitBtn.textContent = "Quick placement check (2 min)";
+      els.placementSubmitBtn.textContent = "Quick placement check (3 min)";
       els.placementSubmitBtn.disabled = false;
       els.placementSubmitBtn.onclick = startPlacement;
       scrollOnboardingToTop();
@@ -4098,6 +4098,7 @@
         state.realtimeIdentity = null;
         return true;
       }
+      setCallStatus("Call ended. Checking and saving what you said…");
       const pending = (async () => {
         try {
           // Flush the debounce before finalization, including the last transcription.

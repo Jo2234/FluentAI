@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
-from fluent_ai import desktop_bridge as bridge
+from fluent_ai import agent, desktop_bridge as bridge
 from fluent_ai.agent import QuizResult, choose_topic_with_reason, current_level, evaluate_answers, generate_lesson, generate_quiz, update_progress
 from fluent_ai.conversation import (
     apply_turn_progress,
@@ -330,11 +330,50 @@ class PlacementTests(unittest.TestCase):
             return session, result["placement"]["judged_level"]
 
     def test_placement_checks_more_than_one_level(self):
-        session, level = self.place({"A1", "A2"})
-        self.assertEqual({i["level"] for i in session["items"]}, {"A1", "A2"})
+        session, level = self.place({"A1", "A2", "B1"})
+        self.assertEqual([i["level"] for i in session["items"]], ["A1"] * 3 + ["A2"] * 3 + ["B1"] * 3)
         self.assertEqual(level, "B1")
-        self.assertEqual(self.place({"A1"}, "No sé")[1], "A2")
+        self.assertEqual(self.place({"A1", "A2"})[1], "A2")
+        self.assertEqual(self.place({"A1"}, "No sé")[1], "A1")
         self.assertEqual(self.place(set())[1], "A1")
+
+
+    def test_lucky_guesses_do_not_raise_the_level(self):
+        items = [{"level": level, "choices": list("abcd")} for level in ("A1", "A2", "B1") for _ in range(3)]
+        def judge(correct, actual):
+            results = [QuizResult("", "", "a" if index < correct else actual, "vocabulary", "weather", "multiple_choice", index < correct, "")
+                       for index in range(9)]
+            return bridge._placement_level(items, results, None)
+        self.assertEqual(judge(5, ""), "A2")
+        self.assertEqual(judge(5, "b"), "A1")
+
+    def test_goal_does_not_name_a_spanish_word_in_other_languages(self):
+        for language in ("French", "Hindi"):
+            self.assertNotIn("porque", bridge._first_conversation_goal("B1", language)["instruction"])
+
+
+class LessonFocusTests(unittest.TestCase):
+    def state_with_review(self, level, score):
+        state = default_state("Spanish")
+        profile_state(state)["current_level"] = level
+        review_queue(state)["review_topic_weather"] = {"id": "review_topic_weather", "item_type": "topic", "target": "weather",
+                                                       "due_at": "2020-01-01T00:00:00+00:00", "interval_days": 2, "last_score": score}
+        return state
+
+    def test_advanced_learner_skips_mastered_beginner_review_only(self):
+        self.assertEqual(agent.due_review_items(self.state_with_review("B1", "6/6")), [])
+        for level, score in (("B1", "2/6"), ("B1", "not recorded"), ("A2", "6/6"), ("A1", "6/6")):
+            self.assertEqual(len(agent.due_review_items(self.state_with_review(level, score))), 1, (level, score))
+
+    def test_lesson_reason_names_the_slip_without_giving_the_answer(self):
+        state = self.state_with_review("A1", "3/6")
+        language_state(state)["mistake_memory"]["m1"] = {
+            "id": "m1", "skill": "grammar", "topic": "weather", "source": "conversation", "incorrect_form": "Yo es Tom",
+            "corrected_form": "Yo soy Tom", "next_review": "2020-01-01T00:00:00+00:00"}
+        lesson = agent.generate_lesson(state)
+        self.assertEqual(lesson["selection_source"], "due_review")
+        self.assertIn("Yo es Tom", lesson["reason"])
+        self.assertNotIn("Yo soy Tom", lesson["reason"])
 
 
 class StateRecoveryTests(unittest.TestCase):

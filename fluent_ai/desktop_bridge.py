@@ -302,7 +302,7 @@ def placement_start(payload: dict[str, Any]) -> dict[str, Any]:
         "id": _placement_session_id(),
         "language": language,
         "lesson": lesson,
-        "items": items[:5],
+        "items": items,
         "written_prompt": written_prompt,
         "conversation_prompt": conversation_prompt,
     }
@@ -1275,13 +1275,18 @@ def _placement_session_id() -> str:
     return f"placement_{stamp}"
 
 
+PLACEMENT_LEVELS = ("A1", "A2", "B1")
+PLACEMENT_A2_SHARE = 0.5
+PLACEMENT_B1_SHARE = 0.7
+
+
 def _placement_items(state: dict[str, Any], language: str) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
-    """Two A1 and three A2 questions, so the result reflects more than one difficulty."""
+    """Three questions each at A1, A2, and B1. The written prompt stays at A2, which a beginner can still try."""
     items: list[dict[str, Any]] = []
     lesson: dict[str, Any] = {}
-    for level, count in (("A1", 2), ("A2", 3)):
+    for level in PLACEMENT_LEVELS:
         topics = topics_by_level(language).get(level) or ["introductions"]
-        for topic in random.sample(topics, min(count, len(topics))):
+        for topic in random.sample(topics, min(3, len(topics))):
             bank = topic_lesson(language, level, topic) or {}
             vocabulary = bank.get("vocabulary") or [("hola", "hello")]
             word, meaning = random.choice(vocabulary)
@@ -1295,6 +1300,8 @@ def _placement_items(state: dict[str, Any], language: str) -> tuple[dict[str, An
                 items.append(
                     {**base, "skill": bank.get("focus_skill", "vocabulary"), "type": "fill_blank", "prompt": f"Fill in the {language} phrase for '{meaning}': ___.", "answer": word, "acceptable_answers": [word]}
                 )
+            if level == "B1":
+                continue
             lesson = {
                 "language": language, "level": level, "topic": topic, "focus_skill": bank.get("focus_skill", "vocabulary"),
                 "vocabulary": vocabulary, "examples": bank.get("examples", []), "difficulty": "steady", "source": "openai",
@@ -1303,17 +1310,24 @@ def _placement_items(state: dict[str, Any], language: str) -> tuple[dict[str, An
 
 
 def _placement_level(items: list[dict[str, Any]], results: list[QuizResult], written_score: float | None) -> str | None:
-    """Highest level whose easier questions were passed; None for sessions saved without item levels."""
-    by_level: dict[str, list[float]] = {}
-    for item, result in zip(items, results):
-        if item.get("level"):
-            by_level.setdefault(str(item["level"]), []).append(1.0 if result.correct else 0.0)
-    if not by_level.get("A1") or not by_level.get("A2"):
+    """Level from the total score over all three difficulties; None for sessions without B1 questions.
+
+    The total is steadier than a pass mark per level: one slip cannot move the result far.
+    A wrong choice costs what guessing would earn on average; a blank costs nothing.
+    """
+    if {item.get("level") for item in items} != set(PLACEMENT_LEVELS):
         return None
-    if min(by_level["A1"]) < 1.0:
+    scores = []
+    for item, result in zip(items, results):
+        choices = item.get("choices")
+        guessed_wrong = isinstance(choices, list) and len(choices) > 1 and bool(result.actual.strip())
+        scores.append(1.0 if result.correct else -1 / (len(choices) - 1) if guessed_wrong else 0.0)
+    if written_score is not None:
+        scores.append(written_score)
+    share = sum(scores) / len(scores)
+    if share < PLACEMENT_A2_SHARE:
         return "A1"
-    advanced = by_level["A2"] + ([written_score] if written_score is not None else [])
-    return "B1" if sum(advanced) / len(advanced) > 0.72 else "A2"
+    return "B1" if share >= PLACEMENT_B1_SHARE else "A2"
 
 
 def _written_prompt_from(quiz: list[dict[str, Any]], lesson: dict[str, Any]) -> dict[str, Any]:
@@ -1400,7 +1414,7 @@ def _first_conversation_goal(level: str, language: str) -> dict[str, Any]:
     else:
         topic = "opinions"
         skill = "fluency"
-        instruction = f"Give one opinion in {language} and support it with porque or a clear reason."
+        instruction = f"Give one opinion in {language} and support it with a clear reason."
         reason = "Placement showed readiness for richer conversation topics."
     return {"source": "placement", "topic": topic, "skill": skill, "instruction": instruction, "reason": reason}
 

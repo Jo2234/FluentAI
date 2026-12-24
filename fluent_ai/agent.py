@@ -140,6 +140,8 @@ def due_review_items(state: dict[str, Any], now: datetime | None = None) -> list
     queue = review_queue(state)
     if not isinstance(queue, dict):
         return due_items
+    topics_for_language = curriculum.topics_by_level(active_language(state))
+    content_level = curriculum.nearest_level(current_level(state), topics_for_language)
 
     for key, item in queue.items():
         if not isinstance(item, dict):
@@ -151,10 +153,21 @@ def due_review_items(state: dict[str, Any], now: datetime | None = None) -> list
         if topic not in bank and topic not in LESSON_BANK:
             continue
         due_at = _parse_due_at(item.get("due_at"))
-        if due_at and due_at <= now:
+        if due_at and due_at <= now and not _outgrown(item, topic, topics_for_language, content_level):
             due_items.append((due_at, topic))
     due_items.sort(key=lambda item: item[0])
     return due_items
+
+
+def _outgrown(item: dict[str, Any], topic: str, topics_for_language: dict[str, list[str]], level: str | None) -> bool:
+    """A B1+ learner who last did well on a lower-level topic does not need the whole lesson again."""
+    if level not in LEVELS or level in {"A1", "A2"}:
+        return False
+    homes = [LEVELS.index(home) for home, topics in topics_for_language.items() if _canonical_topic(topic) in map(_canonical_topic, topics)]
+    if not homes or max(homes) >= LEVELS.index(level):
+        return False
+    correct, _, total = str(item.get("last_score") or "").partition("/")
+    return correct.isdigit() and total.isdigit() and int(total) > 0 and int(correct) / int(total) >= 0.8
 
 
 def next_due_review_topic(state: dict[str, Any], now: datetime | None = None) -> str | None:
@@ -338,6 +351,11 @@ def generate_lesson(state: dict[str, Any]) -> dict[str, Any]:
     focus_skill = bank["focus_skill"]
     difficulty = performance_band(state)
     reason = lesson_reason_for(state, selection)
+    if selection.source != "mistake_memory":
+        slip = next((mistake["incorrect_form"] for _due_at, mistake in due_mistake_items(state) if _can_ask_directly(mistake)), None)
+        if slip:
+            # Name the slip, not its correction: the quiz asks for that.
+            reason += f" The quiz also returns to something you said before: '{slip}'."
 
     lesson = {
         "language": language,

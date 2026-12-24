@@ -54,7 +54,7 @@ Histories retain the latest 300 events per language and 1,000 globally. A persis
 
 Lesson selection prioritizes due review, due mistake memory, weak topics, then rotation. It never repeats the previous topic while another is available, and teaches an unseen topic after each review while the level still has one. The lesson carries a selection reason. Misses update mistake memory and review dates; lesson outcomes supply a next-conversation goal. Conversation corrections map back to teachable topics and become immediately due practice. Each quiz asks up to two due conversation mistakes directly, whatever the topic. Correct answers wait 3, 7, 16, then 35 days before the mistake is retired; a miss returns the next day.
 
-Placement asks two A1 and three A2 questions and judges A1 to B1. Afterwards the level moves one step at a time: up on 90% over five quizzes or three perfect ones, down below 60% over five. Skill averages do not set the level.
+Placement asks three questions each at A1, A2, and B1, corrects the total for lucky guesses, and judges A1 to B1. From B1 up, topic reviews from a lower level are skipped when the last score was at least 80%. Afterwards the level moves one step at a time: up on 90% over five quizzes or three perfect ones, down below 60% over five. Skill averages do not set the level.
 
 OpenAI can grade free answers and conversation turns; malformed grading output falls back to local scoring. In conversations the local check only recognizes non-answers; it never corrects a real sentence. Voice calls enable input transcription and are graded in one request when the call ends (15-second limit, then saved ungraded). This grading fallback does not provide an offline user-facing tutor: real generation still requires OpenAI.
 

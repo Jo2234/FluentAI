@@ -137,7 +137,7 @@ class OnboardingBridgeTests(unittest.TestCase):
             self.assertTrue(session["id"].startswith("placement_"))
             self.assertEqual(session["language"], "Spanish")
             self.assertGreaterEqual(len(session["items"]), 3)
-            self.assertLessEqual(len(session["items"]), 5)
+            self.assertLessEqual(len(session["items"]), 9)
             for item in session["items"]:
                 self.assertIn("type", item)
                 self.assertIn("skill", item)

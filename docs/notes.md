@@ -63,4 +63,22 @@ Replaced the portfolio video and screenshot with a continuous real-provider capt
 - Two learner models that were not used for tuning (`--model gradual`, `--model sharp`) improved in the same direction.
 - Decision: tests that expected greetings content in a Hindi "past tense" lesson were corrected; that was the topic-name bug.
 - Unverified: live transcription (`OPENAI_REALTIME_TRANSCRIBE_MODEL`), real voice grading, and how OpenAI phrases lessons. These need a live call.
-- Known limits: placement still puts nearly half of simulated true-A1 learners at A2; five questions cannot separate them reliably. When the grader fails, real errors in that turn are missed rather than guessed.
+- Known limits: see the follow-up below for placement. When the grader fails, real errors in that turn are missed rather than guessed.
+
+### Follow-up: placement, reviews, lesson reasons (2026-12-24)
+
+Same simulator, before (977d1d8) and after. Default model: 20 sessions; gradual and sharp: 12.
+
+| | Default | Gradual | Sharp |
+| --- | --- | --- | --- |
+| Placement exact | 79.4 -> 85.7% | 74.6 -> 83.6% | 77.2 -> 88.9% |
+| True A1 or below placed too high | 47.8 -> 21.7% | 43.5 -> 28.3% | 50.0 -> 10.9% |
+| True A2 placed too low | 12.0 -> 28.0% | 20.0 -> 24.0% | 4.0 -> 12.0% |
+| True A2 placed too high | 48.0 -> 24.0% | 32.0 -> 20.0% | 76.0 -> 52.0% |
+| Caught mistake named in a lesson reason | 17.0 -> 85.0% | 20.0 -> 84.2% | 21.8 -> 83.7% |
+| Spanish B1+ lessons on lower-level topics | 28.7 -> 18.7% | 17.0 -> 10.1% | 25.5 -> 9.2% |
+
+- Decision: nine questions, scored by total with a guessing correction. It prefers starting an A2 learner low, since three perfect quizzes move them up. Final level accuracy after the journeys did not improve.
+- "Named" now also counts quoting the learner's own wrong sentence; the reason does not reveal the correction before the quiz.
+- French and Hindi content stops at B1, so B2+ learners there still get lower-level topics in over half of default-model lessons. Selection cannot fix that.
+- Correction: the first run's "7.6% of correct placement sentences rejected" was a simulator error. Placement already ignored those local rejections; the measured rate is 0%.

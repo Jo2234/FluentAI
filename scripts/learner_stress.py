@@ -256,11 +256,13 @@ class Learner:
         written, wgold = self.answer(session["written_prompt"], session["lesson"]["level"], False)
         if wgold:
             self.out["quiz"]["written_right"] += 1
-            if not self.agent.evaluate_answers([session["written_prompt"]], [written])[0].correct:
-                self.out["quiz"]["written_right_rejected"] += 1
         talk, _ = self.utterance(session["conversation_prompt"]["topic"], session["conversation_prompt"]["prompt"])
         result = self.call("placement_submit", session=session, answers=answers, written_answer=written, conversation_answer=talk)
         if result:
+            if wgold:
+                events = json.loads(self.path.read_text())["events"]
+                score = next(e["payload"]["written_score"] for e in reversed(events) if e["type"] == "placement_completed")
+                self.out["quiz"]["written_right_rejected"] += score is not None and score < 1
             self.out["placed"] = LEVELS.index(result["placement"]["judged_level"])
             self.level_index(result["profile"])
 
@@ -308,7 +310,7 @@ class Learner:
         answers = {norm(q["answer"]) for q in quiz}
         for m in self.caught:
             m["lessons_after"] += 1
-            m["named"] |= norm(m["fix"]) in norm(lesson["reason"])
+            m["named"] |= norm(m["fix"]) in norm(lesson["reason"]) or norm(m["said"]) in norm(lesson["reason"])
             m["quizzed"] |= norm(m["fix"]) in answers
 
     def after_turn(self, text, gold, mode, before, after):
@@ -323,7 +325,7 @@ class Learner:
             self.recorded[(m["incorrect_form"], m["corrected_form"])] = True
         if gold["kind"] == "bad" and row["gold_fix"]:
             if not any(c["fix"] == gold["fix"] for c in self.caught):
-                self.caught.append({"fix": gold["fix"], "at": Clock.now.isoformat(), "lessons_after": 0, "named": False, "quizzed": False})
+                self.caught.append({"fix": gold["fix"], "said": " ".join(text.split())[:80], "at": Clock.now.isoformat(), "lessons_after": 0, "named": False, "quizzed": False})
 
     @staticmethod
     def is_english(text):
@@ -560,7 +562,7 @@ def longest_run(items):
     return best
 
 
-def summarize(rows):
+def summarize(rows, placement_only=False):
     honest = [r for r in rows if r["spec"]["behaviour"] not in LOW_EFFORT]
     s = {"learners": len(rows), "lessons": sum(len(r["lessons"]) for r in rows), "turns": sum(len(r["turns"]) for r in rows)}
     placed = [(r["placed"], max(0, min(2, r["spec"]["theta"]))) for r in honest if "placed" in r]
@@ -569,11 +571,15 @@ def summarize(rows):
     s["placement: true A1 or below placed too high %"] = pct(sum(a > b for a, b in low), len(low))
     high = [(a, b) for a, b in placed if b == 2]
     s["placement: true B1+ placed too low %"] = pct(sum(a < b for a, b in high), len(high))
+    middle = [(a, b) for a, b in placed if b == 1]
+    s["placement: true A2 placed too low / too high %"] = f"{pct(sum(a < b for a, b in middle), len(middle))} / {pct(sum(a > b for a, b in middle), len(middle))}"
     q = Counter()
     for r in rows:
         q.update({k: v for k, v in r["quiz"].items()})
     s["placement right item rejected %"] = pct(q["placement_right_rejected"], q["placement_right"])
     s["placement right sentence rejected %"] = pct(q["written_right_rejected"], q["written_right"])
+    if placement_only:
+        return s
     b1 = [r for r in honest if r.get("placed") == 2 and r["spec"]["theta"] >= 2 and len(r["levels"]) > 1]
     s["B1+ learner demoted by first lesson %"] = pct(sum(r["levels"][1][0] < 2 for r in b1), len(b1))
     final = [r for r in honest if r["levels"]]
@@ -608,6 +614,9 @@ def summarize(rows):
     s["longest same-topic run (median / max)"] = f"{statistics.median(longest_run([x['topic'] for x in l]) for l in ls)} / {max(longest_run([x['topic'] for x in l]) for l in ls)}"
     upper = [x for r in honest for x in r["lessons"] if x["level"] not in ("A1", "A2")]
     s["B1+ lessons on topics from a lower level %"] = pct(sum(x["below"] > 0 for x in upper), len(upper))
+    for lang in LANGS:
+        sel = [x for r in honest for x in r["lessons"] if x["level"] not in ("A1", "A2") and r["spec"]["lang"] == lang and r["spec"]["behaviour"] != "polyglot"]
+        s[f"B1+ lessons on topics from a lower level, {lang} %"] = pct(sum(x["below"] > 0 for x in sel), len(sel))
     cs = [r["convs"] for r in honest if len(r["convs"]) >= 4]
     s["chats repeating the previous topic %"] = pct(sum(a == b for c in cs for a, b in zip(c, c[1:])), sum(len(c) - 1 for c in cs))
     s["chats opened in the wrong language"] = sum(r["wrong_language"] for r in rows)
@@ -626,17 +635,19 @@ def main():
     parser.add_argument("--sessions", type=int, default=20)
     parser.add_argument("--seeds", type=int, default=1)
     parser.add_argument("--jobs", type=int, default=8)
-    parser.add_argument("--part", choices=["all", "journeys", "damage"], default="all")
+    parser.add_argument("--part", choices=["all", "placement", "journeys", "damage"], default="all", help="placement: onboarding only, quick with many --seeds")
     parser.add_argument("--model", choices=sorted(LEARNER_MODELS), default="default", help="how sharply ability separates levels")
     parser.add_argument("--out")
     args = parser.parse_args()
+    if args.part == "placement":
+        args.sessions = 0
     started = time.time()
     with Pool(args.jobs, initializer=init, initargs=(args.repo,)) as pool:
         rows, damage, summary = [], [], {}
         if args.part != "damage":
             rows = sorted(pool.imap_unordered(run_one, build_matrix(args.sessions, args.seeds, args.model), chunksize=2), key=lambda r: r["spec"]["seed"])
-            summary = summarize(rows)
-        if args.part != "journeys":
+            summary = summarize(rows, placement_only=args.part == "placement")
+        if args.part not in ("journeys", "placement"):
             huge = pool.map_async(run_huge, [0])
             damage = pool.map(run_damage, list(damage_cases()), chunksize=2)
             summary["damaged-state cases"] = len(damage)
