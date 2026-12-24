@@ -3813,7 +3813,7 @@
         state.realtimeTopic = {
           topic: state.profile && state.profile.next_conversation_goal ? state.profile.next_conversation_goal.topic : "voice call",
           complexity: "live conversation",
-          support: state.profile && state.profile.next_speaking_goal ? `Model answer: ${state.profile.next_speaking_goal}` : "Model answer: Answer in a complete sentence.",
+          support: "",
           keywords: []
         };
         resetVisionCapture();

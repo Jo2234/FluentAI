@@ -52,15 +52,17 @@ Histories retain the latest 300 events per language and 1,000 globally. A persis
 
 ## Adaptive loop
 
-Lesson selection prioritizes due review, due mistake memory, weak topics, then rotation. The lesson carries a selection reason. Misses update mistake memory and review dates; lesson outcomes supply a next-conversation goal. Conversation corrections map back to teachable topics and become immediately due practice. Successful mistake practice reschedules the topic to avoid a perpetual due loop.
+Lesson selection prioritizes due review, due mistake memory, weak topics, then rotation. It never repeats the previous topic while another is available, and teaches an unseen topic after each review while the level still has one. The lesson carries a selection reason. Misses update mistake memory and review dates; lesson outcomes supply a next-conversation goal. Conversation corrections map back to teachable topics and become immediately due practice. Each quiz asks up to two due conversation mistakes directly, whatever the topic. Correct answers wait 3, 7, 16, then 35 days before the mistake is retired; a miss returns the next day.
 
-OpenAI can grade free answers and conversation turns; malformed grading output falls back to local scoring. This grading fallback does not provide an offline user-facing tutor: real generation still requires OpenAI.
+Placement asks two A1 and three A2 questions and judges A1 to B1. Afterwards the level moves one step at a time: up on 90% over five quizzes or three perfect ones, down below 60% over five. Skill averages do not set the level.
+
+OpenAI can grade free answers and conversation turns; malformed grading output falls back to local scoring. In conversations the local check only recognizes non-answers; it never corrects a real sentence. Voice calls enable input transcription and are graded in one request when the call ends (15-second limit, then saved ungraded). This grading fallback does not provide an offline user-facing tutor: real generation still requires OpenAI.
 
 ## Durability
 
 State updates use cross-process locks, short reload/apply transactions, and atomic file replacement. Revisions reject stale snapshots. Memory generations invalidate sessions after delete-all. Lesson submission and voice completion carry stable session IDs so retries reuse committed results rather than award progress twice.
 
-Lesson and call checkpoints live beside progress under `sessions/`. The renderer captures a call's language and uses a shared retryable finalizer for navigation, language changes, and window close. Failed saves remain available for retry. Corrupt progress is backed up before recovery; [delete-all](ONBOARDING_HOME_DESIGN.md) also clears managed recovery artifacts.
+Lesson and call checkpoints live beside progress under `sessions/`. The renderer captures a call's language and uses a shared retryable finalizer for navigation, language changes, and window close. Failed saves remain available for retry. Unreadable progress is backed up and replaced; a file with some damaged sections is backed up and keeps the readable ones; [delete-all](ONBOARDING_HOME_DESIGN.md) also clears managed recovery artifacts.
 
 ## Verification
 

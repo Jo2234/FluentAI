@@ -6,6 +6,7 @@ import copy
 import hashlib
 import json
 import os
+import random
 import re
 import sys
 import uuid
@@ -16,6 +17,7 @@ from typing import Any
 
 from fluent_ai.agent import (
     QuizResult,
+    choose_topic_with_reason,
     current_level,
     due_mistake_items,
     due_review_items,
@@ -36,8 +38,11 @@ from fluent_ai.conversation import (
     choose_conversation_topic,
     evaluate_reply_with_metadata,
     evaluate_reply_with_provider,
+    is_non_answer,
+    pending_conversation_goal,
     persist_post_call_summary,
 )
+from fluent_ai.curriculum import topic_lesson, topics_by_level
 from fluent_ai.openai_provider import OpenAIProvider
 from fluent_ai.state import (
     SessionExpired,
@@ -68,6 +73,8 @@ DEFAULT_PROGRESS_PATH = Path("data/progress.json")
 MODEL_FAILURE_MESSAGE = "The tutor model timed out or failed. Your progress is safe — try again."
 CHECKPOINT_MAX_AGE = timedelta(hours=24)
 TTS_CACHE_LIMIT = 50
+COMPLETED_SESSION_LIMIT = 50
+MAX_GRADED_VOICE_TURNS = 40
 SUPPORTED_LANGUAGES = {
     "hindi": "Hindi",
     "spanish": "Spanish",
@@ -140,7 +147,11 @@ def _session_command(kind):
 
 def _remember_result(state: dict[str, Any], payload: dict[str, Any], result: dict[str, Any]) -> None:
     if payload.get("_session_key"):
-        state.setdefault("completed_sessions", {})[payload["_session_key"]] = copy.deepcopy(result)
+        completed = state.setdefault("completed_sessions", {})
+        completed[payload["_session_key"]] = copy.deepcopy(result)
+        # Only recent sessions can still be retried; keeping every result grew the file without limit.
+        for key in list(completed)[:-COMPLETED_SESSION_LIMIT]:
+            del completed[key]
 
 
 def onboarding_status(payload: dict[str, Any]) -> dict[str, Any]:
@@ -271,14 +282,11 @@ def placement_start(payload: dict[str, Any]) -> dict[str, Any]:
     state["active_language"] = language
     language_state(state, language)
     placement_state = copy.deepcopy(state)
-    lesson = generate_lesson(placement_state)
-    quiz = generate_quiz(placement_state, lesson)
-    items = [copy.deepcopy(item) for item in quiz if item.get("type") != "open_ended"][:5]
-    if len(items) < 3:
-        items = [copy.deepcopy(item) for item in quiz[:5]]
+    language_state(placement_state, language)["mistake_memory"] = {}  # a level check must not quote old mistakes
+    lesson, items, written_source = _placement_items(placement_state, language)
     written_prompt = {}
     if payload.get("include_written", True):
-        written_prompt = _written_prompt_from(quiz, lesson)
+        written_prompt = _written_prompt_from(written_source, lesson)
     conversation_prompt = {}
     if payload.get("include_conversation", True):
         topic = choose_conversation_topic(placement_state, video_on=False, video_object=None)
@@ -341,6 +349,10 @@ def placement_submit(payload: dict[str, Any]) -> dict[str, Any]:
         written_answers = [str(payload.get("written_answer") or "").strip()]
         written_result = evaluate_answers([written_prompt], written_answers)[0]
         written_score = _quiz_result_score(written_result)
+        if not written_result.correct and _plausible_sentence(written_answers[0], written_prompt, language):
+            # Local grading only knows a few keywords; it cannot call an original sentence wrong.
+            written_result = None
+            written_score = None
 
     conversation_prompt = session.get("conversation_prompt") if isinstance(session.get("conversation_prompt"), dict) else {}
     conversation_score = None
@@ -364,7 +376,7 @@ def placement_submit(payload: dict[str, Any]) -> dict[str, Any]:
     if conversation_score is not None:
         signals.append(conversation_score)
     placement_score = sum(signals) / len(signals)
-    judged_level = _judged_level(placement_score)
+    judged_level = _placement_level(items, results, written_score) or _judged_level(placement_score)
     self_reported_level = profile.get("self_reported_level")
     level_cap_applied = False
     if self_reported_level in {"new", "A1", "not sure"} and _level_rank(judged_level) > _level_rank("B1"):
@@ -777,6 +789,10 @@ def conversation_end(payload: dict[str, Any]) -> dict[str, Any]:
         }
 
     topic["speaking_confidence_before"] = float(conversation_memory(state).get("speaking_confidence", 0.30) or 0.30)
+    if not topic["keywords"]:
+        # Live calls have no lesson phrase; older clients sent an English speaking goal here.
+        topic["support"] = ""
+    grades = _voice_turn_grades(provider, state, topic, raw_turns)
     turns = []
     for index, raw_turn in enumerate(raw_turns, start=1):
         if not isinstance(raw_turn, dict):
@@ -789,7 +805,9 @@ def conversation_end(payload: dict[str, Any]) -> dict[str, Any]:
         correction = raw_turn.get("correction")
         mistake = raw_turn.get("mistake") if isinstance(raw_turn.get("mistake"), dict) else None
         if score is None:
-            score, feedback, correction, mistake = evaluate_reply_with_metadata(topic, learner_text, state)
+            score, feedback, correction, mistake = evaluate_reply_with_provider(
+                topic, learner_text, state, lambda *_args, grade=grades.get(index): grade
+            )
         turns.append(
             {
                 "turn_number": _bounded_int(raw_turn.get("turn_number"), 1, 100, index),
@@ -846,6 +864,27 @@ def conversation_end(payload: dict[str, Any]) -> dict[str, Any]:
         check_generation(load_state(_path(payload)), state["memory_generation"])
         _discard_matching_checkpoint(_path(payload), "current_call.json", payload.get("session_id"), state["memory_generation"])
     return result
+
+
+def _voice_turn_grades(provider: OpenAIProvider, state: dict[str, Any], topic: dict[str, Any], raw_turns: list[Any]) -> dict[int, Any]:
+    """Grade a whole call in one model request; any missing grade falls back to the local check."""
+    grader = getattr(provider, "evaluate_voice_turns", None)
+    if not callable(grader) or not provider.available:
+        return {}
+    pending = [
+        (index, {"tutor_text": str(turn.get("tutor_text") or ""), "learner_text": str(turn["learner_text"]).strip()})
+        for index, turn in enumerate(raw_turns, start=1)
+        if isinstance(turn, dict) and turn.get("score") is None and str(turn.get("learner_text") or "").strip()
+    ][-MAX_GRADED_VOICE_TURNS:]
+    if not pending:
+        return {}
+    try:
+        grades = grader(state, topic, [turn for _index, turn in pending])
+    except Exception:
+        return {}  # Saving the call matters more than grading it.
+    if not isinstance(grades, list) or len(grades) != len(pending):
+        return {}
+    return {index: grade for (index, _turn), grade in zip(pending, grades)}
 
 
 def home_summary(payload: dict[str, Any]) -> dict[str, Any]:
@@ -1132,7 +1171,7 @@ def profile_for(state: dict[str, Any], provider: OpenAIProvider | None = None) -
         "fluency_score": memory.get("fluency_score", 0.30),
         "speaking_confidence": memory.get("speaking_confidence", 0.30),
         "next_speaking_goal": memory.get("next_speaking_goal", ""),
-        "next_conversation_goal": memory.get("next_conversation_goal"),
+        "next_conversation_goal": pending_conversation_goal(state),
         "review_count": len(queue),
         "due_review_count": len(due_reviews),
         "next_review_topic": next_review_topic,
@@ -1236,6 +1275,47 @@ def _placement_session_id() -> str:
     return f"placement_{stamp}"
 
 
+def _placement_items(state: dict[str, Any], language: str) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Two A1 and three A2 questions, so the result reflects more than one difficulty."""
+    items: list[dict[str, Any]] = []
+    lesson: dict[str, Any] = {}
+    for level, count in (("A1", 2), ("A2", 3)):
+        topics = topics_by_level(language).get(level) or ["introductions"]
+        for topic in random.sample(topics, min(count, len(topics))):
+            bank = topic_lesson(language, level, topic) or {}
+            vocabulary = bank.get("vocabulary") or [("hola", "hello")]
+            word, meaning = random.choice(vocabulary)
+            base = {"skill": "vocabulary", "topic": topic, "level": level}
+            if len(items) % 2 == 0:
+                others = [english for _word, english in vocabulary if english != meaning]
+                choices = [meaning, *random.sample(others, min(3, len(others)))]
+                random.shuffle(choices)
+                items.append({**base, "type": "multiple_choice", "prompt": f"What does '{word}' mean?", "answer": meaning, "choices": choices})
+            else:
+                items.append(
+                    {**base, "skill": bank.get("focus_skill", "vocabulary"), "type": "fill_blank", "prompt": f"Fill in the {language} phrase for '{meaning}': ___.", "answer": word, "acceptable_answers": [word]}
+                )
+            lesson = {
+                "language": language, "level": level, "topic": topic, "focus_skill": bank.get("focus_skill", "vocabulary"),
+                "vocabulary": vocabulary, "examples": bank.get("examples", []), "difficulty": "steady", "source": "openai",
+            }
+    return lesson, items, generate_quiz(state, lesson)
+
+
+def _placement_level(items: list[dict[str, Any]], results: list[QuizResult], written_score: float | None) -> str | None:
+    """Highest level whose easier questions were passed; None for sessions saved without item levels."""
+    by_level: dict[str, list[float]] = {}
+    for item, result in zip(items, results):
+        if item.get("level"):
+            by_level.setdefault(str(item["level"]), []).append(1.0 if result.correct else 0.0)
+    if not by_level.get("A1") or not by_level.get("A2"):
+        return None
+    if min(by_level["A1"]) < 1.0:
+        return "A1"
+    advanced = by_level["A2"] + ([written_score] if written_score is not None else [])
+    return "B1" if sum(advanced) / len(advanced) > 0.72 else "A2"
+
+
 def _written_prompt_from(quiz: list[dict[str, Any]], lesson: dict[str, Any]) -> dict[str, Any]:
     for item in quiz:
         if item.get("type") == "open_ended":
@@ -1249,6 +1329,20 @@ def _written_prompt_from(quiz: list[dict[str, Any]], lesson: dict[str, Any]) -> 
         "acceptable_answers": [str((lesson.get("examples") or [["Me llamo Ana."]])[0][0])],
         "keywords": [str(word).split(" ")[0] for word in (lesson.get("vocabulary") or [["hola"]])[:3]],
     }
+
+
+_ENGLISH_MARKERS = {"the", "is", "are", "my", "to", "and", "i", "you", "it", "was", "with", "have", "don't"}
+
+
+def _plausible_sentence(answer: str, prompt: dict[str, Any], language: str) -> bool:
+    """Looks like the learner's own sentence in the target language, not a skip, English, or the pasted prompt."""
+    words = answer.lower().strip(" .!?¡¿।").split()
+    if len(words) < 3 or is_non_answer(answer) or answer.lower() in str(prompt.get("prompt") or "").lower():
+        return False
+    if language == "Hindi":
+        letters = [char for char in answer if char.isalpha()]
+        return sum("\u0900" <= char <= "\u097f" for char in letters) > len(letters) / 2
+    return sum(word.strip(",;:") in _ENGLISH_MARKERS for word in words) <= len(words) / 4
 
 
 def _quiz_result_score(result: QuizResult | None) -> float | None:
@@ -1443,7 +1537,7 @@ def _coerce_conversation_topic(value: Any, state: dict[str, Any]) -> dict[str, A
         topic = {"topic": topic_name}
     topic.setdefault("topic", "voice call")
     topic.setdefault("complexity", "live conversation")
-    topic.setdefault("support", f"Model answer: {conversation_memory(state).get('next_speaking_goal', 'Answer in a complete sentence.')}")
+    topic.setdefault("support", "")
     topic.setdefault("keywords", [])
     if not isinstance(topic.get("keywords"), list):
         topic["keywords"] = []
@@ -1459,8 +1553,11 @@ def _today_recommendation(
     profile = profile_state(state)
     memory = conversation_memory(state)
     data = language_state(state)
-    if due_reviews:
-        topic = due_reviews[0][1]
+    # Ask the lesson chooser, so Home never promises a review the next lesson will not give.
+    selection = choose_topic_with_reason(state) if due_reviews or due_mistakes else None
+    source = selection.source if selection else ""
+    if source == "due_review":
+        topic = selection.topic
         return (
             {
                 "kind": "due_review",
@@ -1473,8 +1570,8 @@ def _today_recommendation(
             },
             "[Home Agent] Recommended due review before fresh lesson.",
         )
-    if due_mistakes:
-        mistake = due_mistakes[0][1]
+    if source == "mistake_memory":
+        mistake = selection.details["mistake"]
         topic = str(mistake.get("topic") or "a weak topic")
         return (
             {
@@ -2150,6 +2247,7 @@ def _apply_openai_quiz_grading(
             corrected_form=corrected,
             severity=str(provider_result.get("severity") or "medium"),
             confidence=float(provider_result.get("confidence") or 0.0),
+            mistake_id=question.get("mistake_id"),
         )
     return graded
 

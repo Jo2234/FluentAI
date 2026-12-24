@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -142,6 +143,13 @@ FOLLOW_UP_SCAFFOLDS = {
 }
 
 
+SIMPLE_REPLY_PROMPTS = {
+    "Spanish": "Puedes responder con una frase corta y clara.",
+    "French": "Tu peux répondre avec une phrase courte et claire.",
+    "Hindi": "आप एक छोटे और साफ़ वाक्य में जवाब दे सकते हैं।",
+}
+
+
 class TutorGenerationError(RuntimeError):
     """Raised when the required OpenAI tutor response is unavailable."""
 
@@ -189,24 +197,36 @@ def choose_conversation_topic(state: dict[str, Any], video_on: bool, video_objec
                 "visual": visual,
             }
 
-    goal = conversation_memory(state).get("next_conversation_goal")
-    if isinstance(goal, dict) and goal.get("instruction"):
+    goal = pending_conversation_goal(state)
+    if goal and goal.get("instruction"):
         goal_topic = _topic_for_conversation_goal(state, goal, level)
-        if goal_topic:
+        recent_topics = conversation_memory(state).get("recent_topics", [])
+        if goal_topic and goal_topic["topic"] not in recent_topics[-1:]:
             selected = dict(goal_topic)
             selected["goal"] = dict(goal)
             return selected
 
     candidates = conversation_topics_for(state, level)
-    recent = set(conversation_memory(state).get("recent_topics", [])[-3:])
-    fresh = [candidate for candidate in candidates if candidate["topic"] not in recent]
-    return dict(random.choice(fresh or candidates))
+    recent = conversation_memory(state).get("recent_topics", [])
+    fresh = [candidate for candidate in candidates if candidate["topic"] not in recent[-3:]]
+    not_last = [candidate for candidate in candidates if candidate["topic"] not in recent[-1:]]
+    selected = dict(random.choice(fresh or not_last or candidates))
+    if isinstance(goal, dict) and goal.get("instruction"):
+        selected["goal"] = dict(goal)  # Same practice aim, on a topic that suits the learner today.
+    return selected
+
+
+def pending_conversation_goal(state: dict[str, Any]) -> dict[str, Any] | None:
+    """The goal waiting for a conversation, or None once a conversation has used it."""
+    goal = conversation_memory(state).get("next_conversation_goal")
+    return goal if isinstance(goal, dict) and not goal.get("practiced_at") else None
 
 
 def conversation_topics_for(state: dict[str, Any], level: str) -> list[dict[str, Any]]:
     language = active_language(state)
     ladder = curriculum.conversation_ladder(language)
-    return ladder.get(level) or TOPIC_LADDER.get(level, TOPIC_LADDER["A1"])
+    # Never borrow another language's topics; use the closest level this language has.
+    return ladder[curriculum.nearest_level(level, ladder) or "A1"]
 
 
 def _topic_for_conversation_goal(state: dict[str, Any], goal: dict[str, Any], level: str) -> dict[str, Any] | None:
@@ -232,11 +252,13 @@ def _topic_for_conversation_goal(state: dict[str, Any], goal: dict[str, Any], le
 
 
 def _all_conversation_topics_for_language(state: dict[str, Any]) -> list[dict[str, Any]]:
-    language = active_language(state)
-    ladder = curriculum.conversation_ladder(language)
+    """Topics within one level of the learner, so a C1 learner is not asked about apples."""
+    ladder = curriculum.conversation_ladder(active_language(state))
+    level = current_level(state)
+    index = LEVEL_ORDER.index(level) if level in LEVEL_ORDER else 0
     topics: list[dict[str, Any]] = []
-    for level in LEVEL_ORDER:
-        topics.extend(ladder.get(level) or TOPIC_LADDER.get(level, []))
+    for candidate in LEVEL_ORDER[max(0, index - 1) : index + 2]:
+        topics.extend(ladder.get(candidate) or [])
     return topics
 
 
@@ -418,30 +440,33 @@ def evaluate_reply(topic: dict[str, Any], learner_text: str, state: dict[str, An
 
 
 def evaluate_reply_with_metadata(topic: dict[str, Any], learner_text: str, state: dict[str, Any]) -> tuple[float, str, str | None, dict[str, Any] | None]:
+    """Score a reply when no model grade is available.
+
+    Keywords can show that a reply is on topic, never that it is wrong. So only a
+    non-answer gets a correction; a real sentence is accepted without one.
+    """
     normalized = normalize(learner_text)
     keywords = [normalize(keyword) for keyword in topic.get("keywords", [])]
-    keyword_hits = sum(1 for keyword in keywords if keyword and keyword in normalized)
+    keyword_hits = sum(1 for keyword in keywords if keyword and f" {keyword}" in f" {normalized}")
     length_bonus = min(0.25, len(normalized.split()) / 40)
     level = current_level(state)
     target = 0.35 if level in {"A1", "A2"} else 0.55
 
-    if not normalized or "no se" in normalized or "dont know" in normalized:
-        score = 0.20
-    else:
-        score = min(0.95, 0.30 + keyword_hits * 0.18 + length_bonus)
-
-    if score >= target:
+    if not is_non_answer(learner_text):
+        score = min(0.95, max(target, 0.30 + keyword_hits * 0.18 + length_bonus))
         return score, "Good conversation turn. You answered in a way I can build on.", None, None
 
+    score = 0.20
     correction = correction_for(topic)
-    topic_name = str(topic.get("topic") or "conversation")
+    if not correction:
+        return score, "Good attempt. I will ask it in a simpler way.", None, None
     mistake = {
         "incorrect_form": _trim_mistake_text(learner_text),
         "corrected_form": correction,
         "error_category": "other",
         "skill": "speaking",
-        "topic": topic_name,
-        "blocked_meaning": score < 0.30,
+        "topic": str(topic.get("topic") or "conversation"),
+        "blocked_meaning": True,
     }
     return score, "Good attempt. I will simplify and give you a model sentence.", correction, mistake
 
@@ -544,16 +569,16 @@ def _skill_for_conversation_error(category: str) -> str:
     return "speaking"
 
 
-def correction_for(topic: dict[str, Any]) -> str:
+def correction_for(topic: dict[str, Any]) -> str | None:
+    """A real target-language model sentence, or None. Teaching notes are not corrections."""
     visual = topic.get("visual")
     if visual:
         return visual["model"]
-    support = topic.get("support", "")
-    if "Model answer:" in support:
-        return support.replace("Model answer:", "").strip()
-    if "Try:" in support:
-        return support.replace("Try:", "").strip()
-    return "Puedes responder con una frase corta y clara."
+    support = str(topic.get("support") or "")
+    for label in ("Model answer:", "Try:"):
+        if label in support:
+            return support.replace(label, "").strip() or None
+    return None
 
 
 def build_follow_up(topic: dict[str, Any], learner_text: str, score: float, turn_number: int, state: dict[str, Any]) -> str:
@@ -562,6 +587,8 @@ def build_follow_up(topic: dict[str, Any], learner_text: str, score: float, turn
     scaffold = FOLLOW_UP_SCAFFOLDS.get(target_language, FOLLOW_UP_SCAFFOLDS["Spanish"])
     if asks_for_english_help(learner_text):
         correction = correction_for(topic)
+        if not correction:
+            return f"In English: a short, simple answer is fine. {SIMPLE_REPLY_PROMPTS.get(target_language, SIMPLE_REPLY_PROMPTS['Spanish'])}"
         return (
             f"In English: it means you can answer with a simple phrase like '{correction}'. "
             f"In {target_language}, try: {correction}"
@@ -569,6 +596,8 @@ def build_follow_up(topic: dict[str, Any], learner_text: str, score: float, turn
 
     if score < 0.35:
         correction = correction_for(topic)
+        if not correction:
+            return SIMPLE_REPLY_PROMPTS.get(target_language, SIMPLE_REPLY_PROMPTS["Spanish"])
         return scaffold["low_score"].format(correction=correction)
 
     if topic.get("visual"):
@@ -650,6 +679,9 @@ def apply_turn_progress(
         daily_summary["last_sent_at"] = utc_now()
         memory["sessions_completed"] = int(memory.get("sessions_completed", 0)) + 1
         memory["recent_topics"] = (memory.get("recent_topics", []) + [topic_name])[-8:]
+        goal = pending_conversation_goal(state)
+        if goal and not topic.get("visual"):
+            goal["practiced_at"] = utc_now()
         add_event(
             state,
             {
@@ -693,7 +725,7 @@ def apply_turn_progress(
         if not isinstance(turn, dict) or not turn.get("correction"):
             continue
         mistake = turn.get("mistake") if isinstance(turn.get("mistake"), dict) else {}
-        lesson_topic = conversation_topic_to_lesson_topic(str(mistake.get("topic") or topic_name))
+        lesson_topic = conversation_topic_to_lesson_topic(str(mistake.get("topic") or topic_name), language)
         next_review = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         record_mistake(
             state,
@@ -769,7 +801,7 @@ def apply_turn_progress(
     data["weak_topics"] = recalculate_weak_topics(state, language=language)
 
 
-def conversation_topic_to_lesson_topic(topic_name: str) -> str:
+def conversation_topic_to_lesson_topic(topic_name: str, language: str = "Spanish") -> str:
     normalized = normalize(topic_name)
     mapping = {
         "introductions": "introductions",
@@ -782,7 +814,11 @@ def conversation_topic_to_lesson_topic(topic_name: str) -> str:
     }
     if normalized.startswith("visible object"):
         return "vocabulary"
-    return mapping.get(normalized, "vocabulary")
+    if normalized in mapping:
+        return mapping[normalized]
+    if normalized in {topic.replace("_", " ") for topics in curriculum.topics_by_level(language).values() for topic in topics}:
+        return normalized
+    return "vocabulary"
 
 
 def build_post_call_summary(state: dict[str, Any], topic: dict[str, Any], turns: list[Any]) -> dict[str, Any]:
@@ -827,7 +863,7 @@ def build_post_call_summary(state: dict[str, Any], topic: dict[str, Any], turns:
         "average_score": round(average_score, 3),
         "did_well": _did_well_sentence(best_turn, topic_name),
         "correction_to_remember": str(correction) if correction else None,
-        "phrase_to_review": str(missed[-1]) if missed else correction_for(topic),
+        "phrase_to_review": str(missed[-1]) if missed else correction_for(topic) or "",
         "next_speaking_goal": str(memory.get("next_speaking_goal") or ""),
         "confidence_change": confidence_change,
         "next_conversation_should_practice": next_practice,
@@ -917,12 +953,41 @@ def _did_well_sentence(turn: Any, topic_name: str) -> str:
 def normalize(value: str) -> str:
     normalized = unicodedata.normalize("NFKD", value.lower())
     ascii_text = "".join(char for char in normalized if not unicodedata.combining(char))
-    cleaned = "".join(char if char.isalnum() or char.isspace() else " " for char in ascii_text)
+    # Hindi vowel signs are marks, not letters; dropping them split words apart.
+    cleaned = "".join(char if char.isalnum() or char.isspace() or unicodedata.category(char).startswith("M") else " " for char in ascii_text)
     return " ".join(cleaned.split())
+
+
+_NON_ANSWERS = re.compile(
+    r"(pues |lo siento |perdon |desole |sorry |hmm |um |uh )?("
+    r"no (lo )?se( nada| todavia| la respuesta| que decir)?|ni idea|no (lo )?entiendo( nada| todavia)?"
+    r"|je (ne )?(le )?sais pas( encore)?|(je )?(ne )?comprends pas|aucune idee"
+    r"|(i |im |i am )?(dont|don t|do not) (know|understand)( yet)?|no idea|not sure|im not sure|i m not sure|idk"
+    r"|asdf+"
+    r")"
+)
+_HINDI_NON_ANSWERS = ("नहीं पता", "पता नहीं", "समझ नहीं", "नहीं समझ", "मालूम नहीं", "नहीं मालूम")
+
+
+def is_non_answer(value: str) -> bool:
+    """True only when the whole reply says "I don't know" or asks for help."""
+    normalized = normalize(value)
+    words = normalized.split()
+    if not words or _NON_ANSWERS.fullmatch(normalized):
+        return True
+    if len(words) <= 5 and any(normalize(phrase) in normalized for phrase in _HINDI_NON_ANSWERS):
+        return True
+    return len(words) <= 8 and asks_for_english_help(value)
+
+
+# These also occur inside ordinary sentences, so they count only as short requests.
+_SHORT_HELP_REQUESTS = ("que significa", "repite", "otra vez")
 
 
 def asks_for_english_help(value: str) -> bool:
     normalized = normalize(value)
+    if len(normalized.split()) <= 4 and any(phrase in normalized for phrase in _SHORT_HELP_REQUESTS):
+        return True
     help_phrases = [
         "what does that mean",
         "what does it mean",
@@ -935,7 +1000,6 @@ def asks_for_english_help(value: str) -> bool:
         "dont understand",
         "do not understand",
         "what mean",
-        "que significa",
         "no entiendo",
         "sorry what was that",
         "what was that",
@@ -943,9 +1007,7 @@ def asks_for_english_help(value: str) -> bool:
         "can you repeat",
         "could you repeat",
         "repeat that",
-        "repite",
         "puedes repetir",
-        "otra vez",
     ]
     return any(phrase in normalized for phrase in help_phrases)
 

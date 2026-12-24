@@ -86,6 +86,16 @@ def conversation_ladder(language: str) -> dict[str, list[dict[str, Any]]]:
     return copy.deepcopy(_CONVERSATION_CACHE[key])
 
 
+def nearest_level(level: str, available: dict[str, Any]) -> str | None:
+    """The learner's level, else the closest one this language has content for, looking down first."""
+    order = ["A1", "A2", "B1", "B2", "C1", "C2"]
+    index = order.index(level) if level in order else 0
+    for candidate in [*reversed(order[: index + 1]), *order[index + 1 :]]:
+        if available.get(candidate):
+            return candidate
+    return None
+
+
 def topic_lesson(language: str, level: str, topic: str) -> dict[str, Any] | None:
     key = _language_key(language)
     topic_key = str(topic)
@@ -131,6 +141,11 @@ def _language_key(language: str) -> str:
 
 def _with_aliases(bank: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
     expanded = dict(bank)
+    for topic in bank:
+        # Shared code says "past tense"; the French and Hindi files say "past_tense".
+        for spelling in (topic.replace("_", " "), topic.replace(" ", "_")):
+            if spelling not in expanded:
+                expanded[spelling] = copy.deepcopy(bank[topic])
     for source, target in _ALIASES.items():
         if source not in expanded and target in expanded:
             expanded[source] = copy.deepcopy(expanded[target])

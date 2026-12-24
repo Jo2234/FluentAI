@@ -41,3 +41,26 @@ The same recording gained explanatory synthetic narration and captions on 2026-0
 ## Live API recording (2026-09-13)
 
 Replaced the portfolio video and screenshot with a continuous real-provider capture: five completed GPT-5.5 Responses calls, generated lesson, specific quiz/tutor feedback, and persistence of 55 XP plus three reviews. Used a disposable A1 profile, with no existing private learner data. Nine explanatory narration cues accompany the 93-second video. Validation passed 133 Python tests and 11 JavaScript renderer scenarios; microphone, camera, and Realtime voice were outside this recording's scope. See [capture provenance](DEMO.md).
+
+## Simulated-learner stress test (2026-12-24)
+
+`scripts/learner_stress.py` drives the real bridge commands with 243 scripted learners (3 languages, A0-C2, 13 behaviours plus language switchers) for 20 sessions each, and 42 damaged-state files. Learner sentences are synthetic (`tests/fixtures_learner_corpus.py`). The model is replaced by a gold-label grader, so "error caught" measures whether the app keeps a correct grade, not how well OpenAI grades. No network, API key, microphone, or real learner data was used.
+
+| Default learner model | 28c77e2 | After |
+| --- | --- | --- |
+| Voice: correct reply given a false correction | 37.3% | 0% |
+| Voice: real error kept with its right correction | 0% | 100% |
+| Text, grader failing: correct reply given a false correction | 24.0% | 0% |
+| Caught mistake asked in a later quiz | 8.3% | 99.6% |
+| Hindi mistakes overwritten by another | 15.8% | 0% |
+| Lessons repeating the previous topic | 66.5% | 1.3% |
+| Chats repeating the previous topic | 66.3% | 6.0% |
+| B1+ learner demoted by the first lesson | 54.8% | 0.9% |
+| Final level within one of the truth | 77.2% | 98.9% |
+| Placement exact (truth capped at B1) | 58.7% | 79.4% |
+| True A1 or below placed too high | 82.6% | 47.8% |
+| Damaged-state files that crash commands | 29 of 42 | 0 of 42 |
+- Two learner models that were not used for tuning (`--model gradual`, `--model sharp`) improved in the same direction.
+- Decision: tests that expected greetings content in a Hindi "past tense" lesson were corrected; that was the topic-name bug.
+- Unverified: live transcription (`OPENAI_REALTIME_TRANSCRIBE_MODEL`), real voice grading, and how OpenAI phrases lessons. These need a live call.
+- Known limits: placement still puts nearly half of simulated true-A1 learners at A2; five questions cannot separate them reliably. When the grader fails, real errors in that turn are missed rather than guessed.

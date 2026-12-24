@@ -1,0 +1,157 @@
+"""Learner turns written by Claude for the simulated-learner stress test.
+
+Every line is synthetic. Nothing here comes from a real learner's data.
+
+GOOD: (level, topic, text) that a fair tutor must NOT correct. Casual wording,
+missing accents and short but complete answers are deliberate.
+BAD: (level, topic, text, corrected, error_category) with one genuine error.
+"""
+
+GOOD = {
+    "Spanish": [
+        ("A1", "introductions", "Me llamo Priya."),
+        ("A1", "introductions", "Soy Tom, de Canadá."),
+        ("A1", "introductions", "Mi hermano se llama Juan."),
+        ("A1", "weather", "Llueve mucho hoy."),
+        ("A1", "weather", "Está nublado."),
+        ("A1", "likes and food", "No, prefiero las naranjas."),
+        ("A1", "likes and food", "Sí, mucho."),
+        ("A1", "daily routines", "Trabajo en casa."),
+        ("A2", "daily routines", "Primero me ducho y luego tomo un café."),
+        ("A2", "daily routines", "Los lunes voy al gimnasio antes de trabajar."),
+        ("A2", "past weekend", "El sábado visité a mis abuelos."),
+        ("A2", "past weekend", "Vimos una película en casa."),
+        ("A2", "past weekend", "No salí porque estaba cansado."),
+        ("B1", "opinions", "Para mí, la música funciona mejor."),
+        ("B1", "opinions", "Aprendo más hablando con gente."),
+        ("B1", "work and goals", "Mis clientes son de México, así que lo uso a diario."),
+        ("B1", "work and goals", "Me gustaría vivir en Chile algún día."),
+        ("B2", "environment", "La falta de agua, sin duda, porque afecta a la agricultura."),
+        ("B2", "environment", "No se habla lo suficiente de los residuos."),
+        ("B2", "culture", "En mi tierra nos quitamos los zapatos antes de entrar."),
+        ("C1", "politics and civic life", "Sí, aunque temo que la burocracia ahogue a las empresas pequeñas."),
+        ("C1", "politics and civic life", "Mientras no se definan responsabilidades, cualquier norma será papel mojado."),
+        ("C2", "environmental policy", "Gravaría el carbono y devolvería lo recaudado a los hogares más pobres."),
+        ("C2", "environmental policy", "No se trata de crecer menos, sino de crecer de otra manera."),
+    ],
+    "French": [
+        ("A1", "introductions", "Moi, c'est Priya."),
+        ("A1", "introductions", "Je m’appelle Tom."),
+        ("A1", "introductions", "Mon frère s'appelle Marc."),
+        ("A1", "weather", "Il pleut."),
+        ("A1", "weather", "Le ciel est gris aujourd'hui."),
+        ("A1", "likes and food", "Oui, beaucoup."),
+        ("A1", "likes and food", "Je préfère les oranges."),
+        ("A1", "daily routines", "Je travaille à la maison."),
+        ("A2", "daily routines", "Je prends une douche, puis je bois un café."),
+        ("A2", "daily routines", "Le lundi, je vais à la salle de sport."),
+        ("A2", "past weekend", "Samedi, j'ai rendu visite à mes grands-parents."),
+        ("A2", "past weekend", "On a regardé un film chez nous."),
+        ("A2", "past weekend", "Je suis resté chez moi parce que j'étais fatigué."),
+        ("B1", "opinions", "La musique, parce que je retiens mieux les mots."),
+        ("B1", "opinions", "J'apprends surtout en parlant avec des gens."),
+        ("B1", "storytelling", "Un jour, je me suis perdu à Lyon et j'ai dû demander mon chemin."),
+        ("B1", "future plans", "J'aimerais déménager à Montréal."),
+        ("B2", "environment", "Le manque d'eau, car il touche directement l'agriculture."),
+        ("B2", "culture", "Chez nous, on enlève ses chaussures avant d'entrer."),
+        ("C1", "politics and civic life", "Oui, même si je crains que la bureaucratie n'étouffe les petites entreprises."),
+        ("C1", "politics and civic life", "Tant que les responsabilités restent floues, la loi ne servira à rien."),
+        ("C2", "environmental policy", "Je taxerais le carbone et reverserais les recettes aux ménages modestes."),
+    ],
+    "Hindi": [
+        ("A1", "introductions", "मेरा नाम प्रिया है।"),
+        ("A1", "introductions", "मैं टॉम हूँ।"),
+        ("A1", "introductions", "मैं कनाडा से हूँ।"),
+        ("A1", "weather", "आज बहुत गर्मी है।"),
+        ("A1", "weather", "बादल हैं।"),
+        ("A1", "likes and food", "मुझे संतरे ज़्यादा अच्छे लगते हैं।"),
+        ("A1", "likes and food", "हाँ, बहुत।"),
+        ("A1", "daily routines", "मैं घर से काम करती हूँ।"),
+        ("A2", "daily routines", "मैं पहले नहाती हूँ, फिर चाय पीती हूँ।"),
+        ("A2", "daily routines", "सोमवार को मैं जिम जाता हूँ।"),
+        ("A2", "past weekend", "शनिवार को मैं दादी से मिलने गई।"),
+        ("A2", "past weekend", "हमने घर पर फ़िल्म देखी।"),
+        ("A2", "past weekend", "मैं थका हुआ था, इसलिए घर पर रहा।"),
+        ("B1", "opinions", "मेरे लिए संगीत सबसे अच्छा तरीका है।"),
+        ("B1", "opinions", "मैं लोगों से बात करके जल्दी सीखती हूँ।"),
+        ("B1", "storytelling", "एक दिन मैं दिल्ली में रास्ता भूल गया और मुझे मदद माँगनी पड़ी।"),
+        ("B1", "future plans", "मैं अगले साल मुंबई में रहना चाहती हूँ।"),
+        ("B2", "environment", "पानी की कमी, क्योंकि इसका सीधा असर खेती पर पड़ता है।"),
+        ("B2", "culture", "हमारे यहाँ घर में घुसने से पहले जूते उतारते हैं।"),
+        ("C1", "politics and civic life", "हाँ, लेकिन डर है कि नियम छोटी कंपनियों का दम घोंट देंगे।"),
+        ("C2", "environmental policy", "मैं कार्बन पर कर लगाकर वह पैसा गरीब परिवारों को लौटाता।"),
+    ],
+}
+
+BAD = {
+    "Spanish": [
+        ("A1", "introductions", "Me llamo es Priya.", "Me llamo Priya.", "word_order"),
+        ("A1", "introductions", "Yo es de Canadá.", "Yo soy de Canadá.", "wrong_conjugation"),
+        ("A1", "weather", "Es mucho calor hoy.", "Hace mucho calor hoy.", "vocabulary_missing"),
+        ("A1", "likes and food", "Me gusto las manzanas.", "Me gustan las manzanas.", "wrong_conjugation"),
+        ("A1", "daily routines", "Yo trabajar en casa.", "Yo trabajo en casa.", "wrong_conjugation"),
+        ("A2", "daily routines", "Yo levanto a las siete.", "Me levanto a las siete.", "wrong_conjugation"),
+        ("A2", "past weekend", "Ayer yo voy al mercado.", "Ayer fui al mercado.", "wrong_tense"),
+        ("A2", "past weekend", "Ayer comí con mi amigos.", "Ayer comí con mis amigos.", "unnatural"),
+        ("A2", "past weekend", "El sábado hací la tarea.", "El sábado hice la tarea.", "wrong_conjugation"),
+        ("B1", "opinions", "Creo que es bueno porque yo sabo más.", "Creo que es bueno porque sé más.", "wrong_conjugation"),
+        ("B1", "opinions", "Prefiero videos porque son más mejor.", "Prefiero videos porque son mejores.", "unnatural"),
+        ("B1", "work and goals", "Quiero que mi jefe me da más trabajo.", "Quiero que mi jefe me dé más trabajo.", "wrong_conjugation"),
+        ("B2", "environment", "El problema de la contaminación en mi ciudad es más grave si no hacíamos nada.", "El problema de la contaminación en mi ciudad será más grave si no hacemos nada.", "wrong_tense"),
+        ("B2", "culture", "Mi cultura es diferente de el país donde vivo.", "Mi cultura es diferente de la del país donde vivo.", "unnatural"),
+        ("C1", "politics and civic life", "El gobierno debe regular la inteligencia artificial antes que es tarde.", "El gobierno debe regular la inteligencia artificial antes de que sea tarde.", "wrong_conjugation"),
+        ("C2", "environmental policy", "Si habría política ambiental seria, el equilibrio económico sería posible.", "Si hubiera una política ambiental seria, el equilibrio económico sería posible.", "wrong_tense"),
+    ],
+    "French": [
+        ("A1", "introductions", "Je appelle Priya.", "Je m'appelle Priya.", "wrong_conjugation"),
+        ("A1", "introductions", "Je suis Canada.", "Je viens du Canada.", "vocabulary_missing"),
+        ("A1", "weather", "Il est chaud aujourd'hui.", "Il fait chaud aujourd'hui.", "vocabulary_missing"),
+        ("A1", "likes and food", "Oui, j'aimer les pommes.", "Oui, j'aime les pommes.", "wrong_conjugation"),
+        ("A2", "daily routines", "Le matin je lève à sept heures.", "Le matin, je me lève à sept heures.", "wrong_conjugation"),
+        ("A2", "past weekend", "Hier j'ai allé au marché.", "Hier, je suis allé au marché.", "wrong_tense"),
+        ("A2", "past weekend", "Hier je mange avec ma famille.", "Hier, j'ai mangé avec ma famille.", "wrong_tense"),
+        ("B1", "opinions", "Je pense que c'est plus bon.", "Je pense que c'est meilleur.", "unnatural"),
+        ("B1", "opinions", "Je préfère la musique parce que je suis d'accord avec il.", "Je préfère la musique parce que je suis d'accord avec lui.", "unnatural"),
+        ("B1", "future plans", "Je veux que mon ami vient avec moi.", "Je veux que mon ami vienne avec moi.", "wrong_conjugation"),
+        ("B2", "environment", "Si on ferait plus d'efforts, la pollution baisserait.", "Si on faisait plus d'efforts, la pollution baisserait.", "wrong_tense"),
+        ("C1", "politics and civic life", "Il faut que le gouvernement fait une loi.", "Il faut que le gouvernement fasse une loi.", "wrong_conjugation"),
+    ],
+    "Hindi": [
+        ("A1", "introductions", "मेरा नाम प्रिया हूँ।", "मेरा नाम प्रिया है।", "wrong_conjugation"),
+        ("A1", "introductions", "मैं कनाडा से है।", "मैं कनाडा से हूँ।", "wrong_conjugation"),
+        ("A1", "weather", "आज धूप हूँ।", "आज धूप है।", "wrong_conjugation"),
+        ("A1", "likes and food", "मैं सेब पसंद है।", "मुझे सेब पसंद है।", "unnatural"),
+        ("A2", "daily routines", "मैं सुबह उठता है।", "मैं सुबह उठता हूँ।", "wrong_conjugation"),
+        ("A2", "past weekend", "कल मैं बाज़ार जाता हूँ।", "कल मैं बाज़ार गया।", "wrong_tense"),
+        ("A2", "past weekend", "मैं कल खाना खाया।", "मैंने कल खाना खाया।", "unnatural"),
+        ("B1", "opinions", "मुझे लगता है कि संगीत अच्छी है।", "मुझे लगता है कि संगीत अच्छा है।", "unnatural"),
+        ("B1", "future plans", "अगले साल मैं दिल्ली जाऊँगे।", "अगले साल मैं दिल्ली जाऊँगा।", "wrong_conjugation"),
+        ("B2", "environment", "प्रदूषण की समस्या बहुत बड़ा है।", "प्रदूषण की समस्या बहुत बड़ी है।", "unnatural"),
+    ],
+}
+
+# Replies that legitimately deserve scaffolding: the learner did not answer.
+NON_ANSWERS = {
+    "Spanish": ["No sé", "no se", "No entiendo", "I don't know", "What does that mean?"],
+    "French": ["Je ne sais pas", "Je ne comprends pas", "I don't know", "What does that mean?"],
+    "Hindi": ["मुझे नहीं पता", "समझ नहीं आया", "I don't know", "What does that mean?"],
+}
+
+# Mixed-language replies. Understandable, but the English part needs a model phrase.
+CODE_SWITCH = {
+    "Spanish": [
+        ("A1", "likes and food", "Me gusta the red apples.", "Me gustan las manzanas rojas.", "vocabulary_missing"),
+        ("A2", "past weekend", "Ayer fui al supermarket con my sister.", "Ayer fui al supermercado con mi hermana.", "vocabulary_missing"),
+        ("B1", "opinions", "Creo que los videos son more fun.", "Creo que los videos son más divertidos.", "vocabulary_missing"),
+    ],
+    "French": [
+        ("A1", "likes and food", "J'aime the red apples.", "J'aime les pommes rouges.", "vocabulary_missing"),
+        ("A2", "past weekend", "Hier je suis allé au supermarket avec my sister.", "Hier, je suis allé au supermarché avec ma sœur.", "vocabulary_missing"),
+        ("B1", "opinions", "Je pense que les vidéos sont more fun.", "Je pense que les vidéos sont plus amusantes.", "vocabulary_missing"),
+    ],
+    "Hindi": [
+        ("A1", "likes and food", "मुझे red apples पसंद हैं।", "मुझे लाल सेब पसंद हैं।", "vocabulary_missing"),
+        ("A2", "past weekend", "कल मैं supermarket गया with my sister.", "कल मैं अपनी बहन के साथ सुपरमार्केट गया।", "vocabulary_missing"),
+        ("B1", "opinions", "मुझे लगता है videos more fun हैं।", "मुझे लगता है वीडियो ज़्यादा मज़ेदार हैं।", "vocabulary_missing"),
+    ],
+}

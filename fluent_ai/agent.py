@@ -74,6 +74,19 @@ class QuizResult:
     corrected_form: str | None = None
     severity: str = "low"
     confidence: float = 1.0
+    mistake_id: str | None = None
+
+
+# A level moves one step at a time, on several quizzes taken at that level.
+LEVEL_WINDOW = 5
+PROMOTE_ACCURACY = 0.90
+DEMOTE_ACCURACY = 0.60
+FAST_TRACK_PERFECT = 3
+# After this many review lessons in a row, teach something new if the level still has unseen topics.
+MAX_CONSECUTIVE_REVIEWS = 1
+# Days until a corrected mistake is asked again; after the last one it is mastered.
+MISTAKE_INTERVALS = (3, 7, 16, 35)
+MAX_MISTAKE_QUESTIONS = 2
 
 
 def snapshot_progress(state: dict[str, Any]) -> dict[str, Any]:
@@ -151,8 +164,18 @@ def next_due_review_topic(state: dict[str, Any], now: datetime | None = None) ->
     return due_items[0][1]
 
 
+def _canonical_topic(topic: Any) -> str:
+    return str(topic or "").replace("_", " ").strip().lower()
+
+
+def _last_topic(state: dict[str, Any]) -> str:
+    recent = language_state(state).get("recent_topics", [])
+    return _canonical_topic(recent[-1]) if recent else ""
+
+
 def _due_review_selection(state: dict[str, Any], now: datetime | None = None) -> TopicSelection | None:
-    due_items = due_review_items(state, now)
+    last = _last_topic(state)
+    due_items = [item for item in due_review_items(state, now) if _canonical_topic(item[1]) != last]
     if not due_items:
         return None
 
@@ -208,11 +231,16 @@ def due_mistake_items(state: dict[str, Any], now: datetime | None = None) -> lis
     return items
 
 
-def _mistake_memory_selection(state: dict[str, Any], now: datetime | None = None) -> TopicSelection | None:
+def _mistake_memory_selection(
+    state: dict[str, Any], now: datetime | None = None, teachable: set[str] | None = None
+) -> TopicSelection | None:
+    last = _last_topic(state)
     for due_at, mistake in due_mistake_items(state, now):
         topic = str(mistake.get("topic") or "").strip()
-        if not topic:
+        if not topic or _canonical_topic(topic) == last:
             continue
+        if teachable is not None and _canonical_topic(topic) not in teachable and _can_ask_directly(mistake):
+            continue  # The quiz asks this mistake anyway; do not send a B1+ learner to a beginner topic for it.
         return TopicSelection(
             topic=topic,
             source="mistake_memory",
@@ -225,30 +253,59 @@ def _mistake_memory_selection(state: dict[str, Any], now: datetime | None = None
 
 
 def choose_topic_with_reason(state: dict[str, Any]) -> TopicSelection:
-    due_review = _due_review_selection(state)
-    if due_review:
-        return due_review
-
-    due_mistake = _mistake_memory_selection(state)
-    if due_mistake:
-        return due_mistake
-
     level = current_level(state)
     language = active_language(state)
     topics_for_language = curriculum.topics_by_level(language)
-    level_topics = topics_for_language.get(level, topics_for_language.get("A1", TOPICS_BY_LEVEL["A1"]))
-    bank = _lesson_bank_for_language(language)
+    content_level = curriculum.nearest_level(level, topics_for_language)
+    level_topics = topics_for_language.get(content_level or "A1", TOPICS_BY_LEVEL["A1"])
     data = language_state(state)
-    weak_topics = data.get("weak_topics", [])
-    recent = set(data.get("recent_topics", [])[-3:])
+    recent = {_canonical_topic(topic) for topic in data.get("recent_topics", [])[-3:]}
+    practiced = _practiced_topics(state)
+    teachable = practiced | {_canonical_topic(topic) for topic in level_topics}
+    unseen = [topic for topic in level_topics if _canonical_topic(topic) not in practiced | recent]
 
-    for topic in weak_topics:
-        if topic in bank and topic not in recent:
+    if not (unseen and _review_streak(state) >= MAX_CONSECUTIVE_REVIEWS):
+        due = _due_review_selection(state) or _mistake_memory_selection(state, teachable=teachable if level not in {"A1", "A2"} else None)
+        if due:
+            return due
+
+    bank = _lesson_bank_for_language(language)
+    for topic in data.get("weak_topics", []):
+        # Seed scores for topics nobody has practiced are not evidence of weakness.
+        if topic in bank and _canonical_topic(topic) in teachable - recent:
             return TopicSelection(topic=topic, source="weak_topic", details={"topic": topic})
 
-    fresh_topics = [topic for topic in level_topics if topic not in recent]
-    topic = random.choice(fresh_topics or level_topics)
+    last = _last_topic(state)
+    fresh_topics = [topic for topic in level_topics if _canonical_topic(topic) not in recent]
+    not_last = [topic for topic in level_topics if _canonical_topic(topic) != last]
+    topic = random.choice(unseen or fresh_topics or not_last or level_topics)
     return TopicSelection(topic=topic, source="rotation", details={"level": level})
+
+
+def _practiced_topics(state: dict[str, Any]) -> set[str]:
+    return {
+        _canonical_topic(item.get("target") or item.get("topic"))
+        for item in review_queue(state).values()
+        if isinstance(item, dict) and item.get("item_type") == "topic"
+    }
+
+
+def _completed_lessons(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """Payloads of finished lessons, newest first."""
+    return [
+        event["payload"]
+        for event in reversed(language_state(state).get("history", []))
+        if isinstance(event, dict) and event.get("type") == "lesson_completed" and isinstance(event.get("payload"), dict)
+    ]
+
+
+def _review_streak(state: dict[str, Any]) -> int:
+    streak = 0
+    for payload in _completed_lessons(state):
+        if payload.get("selection_source") not in {"due_review", "mistake_memory"}:
+            break
+        streak += 1
+    return streak
 
 
 def choose_topic(state: dict[str, Any]) -> str:
@@ -295,7 +352,7 @@ def generate_lesson(state: dict[str, Any]) -> dict[str, Any]:
         "vocabulary": bank["vocabulary"],
         "grammar_explanation": bank["grammar"],
         "examples": bank["examples"],
-        "micro_task": f"Use one {language} sentence about {topic} before the next cycle.",
+        "micro_task": f"Use one {language} sentence about {topic.replace('_', ' ')} before the next cycle.",
     }
     for field in ("vocabulary_rich", "examples_rich", "pronunciation_hints", "cultural_note", "romanization_available"):
         if field in bank:
@@ -312,10 +369,12 @@ def generate_quiz(state: dict[str, Any], lesson: dict[str, Any]) -> list[dict[st
     else:
         question_count = requested_count
     question_count = min(8, max(5, question_count))
+    review_questions = _mistake_questions(state)
+    question_count -= len(review_questions)
 
     topic = lesson["topic"]
     if lesson.get("source") == "openai" or lesson.get("language") != "Spanish":
-        return _lesson_driven_quiz(lesson, question_count)
+        return _lesson_driven_quiz(lesson, question_count) + review_questions
 
     bank = curriculum.topic_lesson(str(lesson.get("language") or "Spanish"), str(lesson.get("level") or "A1"), topic) or _generic_lesson_bank(lesson["language"], topic)
     answers = bank["answers"]
@@ -343,7 +402,7 @@ def generate_quiz(state: dict[str, Any], lesson: dict[str, Any]) -> list[dict[st
             "type": "open_ended",
             "skill": bank["focus_skill"],
             "topic": topic,
-            "prompt": f"Write one short sentence about {topic}.",
+            "prompt": f"Write one short sentence about {topic.replace('_', ' ')}.",
             "answer": answers["open"],
             "acceptable_answers": [answers["open"]],
             "keywords": _keywords(answers["open"]),
@@ -391,7 +450,44 @@ def generate_quiz(state: dict[str, Any], lesson: dict[str, Any]) -> list[dict[st
             "keywords": [item[0].split(" ")[0] for item in vocab[:3]],
         },
     ]
-    return questions[:question_count]
+    return questions[:question_count] + review_questions
+
+
+def _can_ask_directly(mistake: dict[str, Any]) -> bool:
+    incorrect = str(mistake.get("incorrect_form") or "").strip()
+    corrected = str(mistake.get("corrected_form") or "").strip()
+    return bool(
+        mistake.get("source") == "conversation"
+        and not mistake.get("blocked_meaning")
+        and incorrect
+        and corrected
+        and normalize(incorrect) != normalize(corrected)
+    )
+
+
+def _mistake_questions(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """Ask the learner to repair their own due conversation mistakes, whatever today's topic is."""
+    questions: list[dict[str, Any]] = []
+    for _due_at, mistake in due_mistake_items(state):
+        incorrect = str(mistake.get("incorrect_form") or "").strip()
+        corrected = str(mistake.get("corrected_form") or "").strip()
+        if not _can_ask_directly(mistake):
+            continue
+        questions.append(
+            {
+                "type": "open_ended",
+                "skill": str(mistake.get("skill") or "grammar"),
+                "topic": str(mistake.get("topic") or "vocabulary"),
+                "prompt": f"You said this in a conversation. Write it correctly: '{incorrect}'",
+                "answer": corrected,
+                "acceptable_answers": [corrected],
+                "keywords": [],
+                "mistake_id": mistake.get("id"),
+            }
+        )
+        if len(questions) == MAX_MISTAKE_QUESTIONS:
+            break
+    return questions
 
 
 def _lesson_driven_quiz(lesson: dict[str, Any], question_count: int) -> list[dict[str, Any]]:
@@ -426,7 +522,7 @@ def _lesson_driven_quiz(lesson: dict[str, Any], question_count: int) -> list[dic
             "type": "open_ended",
             "skill": focus_skill,
             "topic": topic,
-            "prompt": f"Write one short {language} sentence about {topic}.",
+            "prompt": f"Write one short {language} sentence about {topic.replace('_', ' ')}.",
             "answer": model_sentence,
             "acceptable_answers": [model_sentence],
             "keywords": _keywords(model_sentence) or [first_word],
@@ -636,6 +732,7 @@ def evaluate_answers(quiz: list[dict[str, Any]], answers: list[str]) -> list[Qui
                 corrected_form=corrected_form,
                 severity=severity,
                 confidence=confidence,
+                mistake_id=question.get("mistake_id"),
             )
         )
     return results
@@ -765,7 +862,8 @@ def feedback_for(
 
 
 def normalize(value: str) -> str:
-    cleaned = value.lower().strip().rstrip(".!?")
+    # Phones and Macs type a curly apostrophe; "j’aime" is the same answer as "j'aime".
+    cleaned = value.replace("’", "'").lower().strip().rstrip(".!?")
     return " ".join(_normalize_word(word) for word in cleaned.split())
 
 
@@ -809,7 +907,7 @@ def update_progress(state: dict[str, Any], lesson: dict[str, Any], results: list
         skill = "conjugations" if result.skill == "conjugation" else result.skill
         skill_updates[skill] = _bounded_score(skill_updates.get(skill, 0.30) + skill_delta)
         topic_updates[result.topic] = _bounded_score(topic_updates.get(result.topic, 0.30) + topic_delta)
-        if not result.correct and result.topic not in missed_topics:
+        if not result.correct and not result.mistake_id and result.topic not in missed_topics:
             missed_topics.append(result.topic)
         outcomes.append(
             {
@@ -827,7 +925,7 @@ def update_progress(state: dict[str, Any], lesson: dict[str, Any], results: list
                 "confidence": result.confidence,
             }
         )
-        if not result.correct:
+        if not result.correct and not result.mistake_id:
             next_review = (datetime.now(timezone.utc) + timedelta(days=1)).replace(microsecond=0).isoformat()
             record_mistake(
                 state,
@@ -852,7 +950,8 @@ def update_progress(state: dict[str, Any], lesson: dict[str, Any], results: list
         memory["next_conversation_goal"] = None
 
     next_xp = int(profile.get("xp", 0) + correct_count * 10 + 5)
-    next_level = level_from_mastery(sum(skill_updates.values()) / len(skill_updates))
+    lesson_level = current_level(state)
+    next_level = _next_level(state, correct_count / total)
     profile["xp"] = next_xp
     profile["current_level"] = next_level
 
@@ -869,6 +968,8 @@ def update_progress(state: dict[str, Any], lesson: dict[str, Any], results: list
                 "correct_count": correct_count,
                 "total_questions": total,
                 "score": f"{correct_count}/{total}",
+                "selection_source": lesson.get("selection_source"),
+                "level": lesson_level,
                 "level_after": next_level,
                 "question_outcomes": outcomes,
             },
@@ -952,6 +1053,29 @@ def update_progress(state: dict[str, Any], lesson: dict[str, Any], results: list
     return state
 
 
+def _next_level(state: dict[str, Any], accuracy: float) -> str:
+    """Move at most one level, using consecutive quizzes since the last level change.
+
+    Skill averages must not decide this: most skills never appear in a quiz, so the
+    average pulled placed learners back to a beginner level after one good lesson.
+    """
+    level = current_level(state)
+    index = LEVELS.index(level) if level in LEVELS else 0
+    scores = [accuracy]
+    for payload in _completed_lessons(state):
+        if payload.get("level") != level or payload.get("level_after") != level:
+            break
+        scores.append(payload.get("correct_count", 0) / max(1, payload.get("total_questions", 1)))
+    window = scores[:LEVEL_WINDOW]
+    average = sum(window) / len(window)
+    perfect = len(scores) >= FAST_TRACK_PERFECT and min(scores[:FAST_TRACK_PERFECT]) >= 1.0
+    if perfect or (len(window) == LEVEL_WINDOW and average >= PROMOTE_ACCURACY):
+        return LEVELS[min(index + 1, len(LEVELS) - 1)]
+    if len(window) == LEVEL_WINDOW and average < DEMOTE_ACCURACY:
+        return LEVELS[max(index - 1, 0)]
+    return LEVELS[index]
+
+
 def _derive_next_conversation_goal(results: list[QuizResult]) -> dict[str, Any] | None:
     misses = [result for result in results if not result.correct]
     if not misses:
@@ -1010,6 +1134,11 @@ def update_review_schedule(state: dict[str, Any], lesson: dict[str, Any], correc
         previous_interval = int(existing.get("interval_days", 1) or 1)
         interval_days = min(30, max(2, previous_interval * 2))
         missed_count = 0
+    elif score >= 0.60:
+        # A pass with a slip still earns a longer gap; 4/6 or 5/6 must not mean "again tomorrow" forever.
+        previous_interval = int(existing.get("interval_days", 1) or 1)
+        interval_days = min(30, max(2, previous_interval + max(1, previous_interval // 2)))
+        missed_count = int(existing.get("missed_count", 0) or 0)
     else:
         interval_days = 1
         missed_count = int(existing.get("missed_count", 0) or 0) + 1
@@ -1056,42 +1185,49 @@ def update_mistake_review_schedule(
     results: list[QuizResult],
     language: str | None = None,
 ) -> None:
-    if lesson.get("selection_source") != "mistake_memory":
-        return
-
-    lesson_topic = str(lesson.get("topic") or "").strip()
-    if not lesson_topic:
-        return
-
-    language_data = language_state(state, language)
-    mistakes = language_data.get("mistake_memory", {})
+    """Space each due mistake by how it went, and retire it once it stays fixed."""
+    mistakes = language_state(state, language).get("mistake_memory", {})
     if not isinstance(mistakes, dict):
         return
 
-    related_results = [result for result in results if result.topic == lesson_topic]
-    if not related_results:
-        related_results = results
-    related_total = max(1, len(related_results))
-    related_correct = sum(1 for result in related_results if result.correct)
-    practiced_successfully = related_correct > related_total / 2
+    asked = {result.mistake_id: result.correct for result in results if result.mistake_id}
+    for mistake_id, correct in asked.items():
+        if isinstance(mistakes.get(mistake_id), dict):
+            _space_mistake(state, mistakes[mistake_id], correct, language)
 
-    now_dt = datetime.now(timezone.utc).replace(microsecond=0)
-    next_review = (now_dt + timedelta(days=1)).isoformat() if practiced_successfully else now_dt.isoformat()
-    queue = review_queue(state, language)
-    updated_at = utc_now()
-
+    lesson_topic = _canonical_topic(lesson.get("topic"))
+    related = [r for r in results if not r.mistake_id and _canonical_topic(r.topic) == lesson_topic] or results
+    if not lesson_topic or sum(1 for r in related if r.correct) <= len(related) / 2:
+        return  # Everything on this topic stays due.
+    now_dt = datetime.now(timezone.utc)
     for mistake in mistakes.values():
-        if not isinstance(mistake, dict):
+        if not isinstance(mistake, dict) or mistake.get("id") in asked or _canonical_topic(mistake.get("topic")) != lesson_topic:
             continue
-        if str(mistake.get("topic") or "").strip() != lesson_topic:
+        due_at = _parse_due_at(mistake.get("next_review"))
+        if not due_at or due_at > now_dt:
             continue
-        mistake["next_review"] = next_review
-        mistake["last_practiced_at"] = updated_at
-        mistake["last_practice_score"] = f"{related_correct}/{related_total}"
-        review_id = f"review_{mistake.get('id')}"
-        if isinstance(queue.get(review_id), dict):
-            queue[review_id]["due_at"] = next_review
-            queue[review_id]["updated_at"] = updated_at
+        if asked and _can_ask_directly(mistake):
+            continue  # Its own question comes next; a good topic quiz does not prove this sentence is fixed.
+        _space_mistake(state, mistake, True, language)
+
+
+def _space_mistake(state: dict[str, Any], mistake: dict[str, Any], correct: bool, language: str | None) -> None:
+    now = utc_now()
+    queue = review_queue(state, language)
+    review_id = f"review_{mistake.get('id')}"
+    successes = int(mistake.get("review_successes", 0) or 0) + 1 if correct else 0
+    mistake["review_successes"] = successes
+    mistake["last_practiced_at"] = now
+    if successes > len(MISTAKE_INTERVALS):
+        mistake["mastered_at"] = now
+        mistake["next_review"] = None
+        queue.pop(review_id, None)
+        return
+    days = MISTAKE_INTERVALS[successes - 1] if correct else 1
+    mistake["next_review"] = (datetime.now(timezone.utc) + timedelta(days=days)).replace(microsecond=0).isoformat()
+    if isinstance(queue.get(review_id), dict):
+        queue[review_id]["due_at"] = mistake["next_review"]
+        queue[review_id]["updated_at"] = now
 
 
 def _bounded_score(score: float) -> float:

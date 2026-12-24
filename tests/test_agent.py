@@ -861,8 +861,8 @@ class AgentTests(unittest.TestCase):
         quiz = generate_quiz(state, lesson)
 
         self.assertEqual(lesson["language"], "Hindi")
-        self.assertIn("नमस्ते", [item[0] for item in lesson["vocabulary"]])
-        self.assertEqual(quiz[0]["answer"], "hello")
+        self.assertTrue(all("\u0900" <= item[0][0] <= "\u097f" for item in lesson["vocabulary"]))
+        self.assertEqual(quiz[0]["answer"], lesson["vocabulary"][0][1])
         self.assertTrue(any("Hindi" in question["prompt"] for question in quiz))
 
     def test_non_spanish_conversation_scaffold_uses_target_language(self):

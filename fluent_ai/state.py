@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import hashlib
+import math
 import os
 import shutil
 import tempfile
@@ -141,25 +142,110 @@ def load_state(path: Path, language: str | None = None) -> dict[str, Any]:
             return state
         try:
             state = json.loads(path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):  # bad JSON, bad UTF-8, or absurd nesting
             return _recover_corrupt_state(path, default_language)
         if not isinstance(state, dict):
             return _recover_corrupt_state(path, default_language)
+        damaged = _repair_damaged_sections(state)
         needs_identity = "memory_generation" not in state
         state = migrate_state(state, default_language)
-        if needs_identity:
+        if damaged:
+            # Keep every readable section, and the original file for the unreadable ones.
+            backup_path = _corrupt_backup_path(path)
+            shutil.copy2(path, backup_path)
+            state["_recovered_from_corruption"] = True
+            state["_corrupt_backup_path"] = str(backup_path)
+            state["_damaged_sections"] = damaged
+        if needs_identity or damaged:
             _write_state(path, state)
         return state
 
 
+# Expected container/number types. A wrong type here used to crash every later command.
+_STATE_TYPES: dict[str, type] = {
+    "completed_sessions": dict, "learner": dict, "languages": dict, "preferences": dict, "privacy": dict, "events": list,
+}
+_LANGUAGE_TYPES: dict[str, type] = {
+    "profile": dict, "skills": dict, "topic_mastery": dict, "weak_topics": list, "recent_topics": list, "review_queue": dict,
+    "conversation_memory": dict, "mistake_memory": dict, "history": list, "daily_summary": dict,
+}
+_NUMBER_FIELDS = {
+    "preferences": ("lesson_minutes", "daily_quiz_questions"),
+    "profile": ("xp", "streak_days", "level_confidence"),
+    "daily_summary": ("lessons_completed", "conversations_completed"),
+    "conversation_memory": ("sessions_completed", "total_turns", "fluency_score", "speaking_confidence"),
+}
+_CONVERSATION_LISTS = ("recent_topics", "missed_phrases", "post_call_summaries")
+
+
+def _repair_damaged_sections(state: dict[str, Any]) -> list[str]:
+    """Drop only values of the wrong type so defaults replace them; return what was dropped."""
+    dropped: list[str] = []
+
+    def drop(container: dict[str, Any], key: str, label: str) -> None:
+        container.pop(key)
+        dropped.append(label)
+
+    def drop_wrong_types(container: dict[str, Any], types: dict[str, type], prefix: str = "") -> None:
+        for key, expected in types.items():
+            if key in container and not isinstance(container[key], expected):
+                drop(container, key, prefix + key)
+
+    def drop_bad_numbers(container: dict[str, Any], section: str, prefix: str = "") -> None:
+        for key in _NUMBER_FIELDS[section]:
+            if key in container and not _is_number(container[key]):
+                drop(container, key, f"{prefix}{section}.{key}")
+
+    if not isinstance(state.get("languages", {}), dict):
+        # Still a v2 file: do not send it through the v1 migration.
+        state["schema_version"] = 2
+        state["languages"] = {}
+        dropped.append("languages")
+    for key in ("active_language", "memory_generation"):
+        if key in state and not (isinstance(state[key], str) and state[key].strip()):
+            drop(state, key, key)
+    for key in ("storage_revision", "event_counter"):
+        if key in state and not _is_number(state[key]):
+            drop(state, key, key)
+    if "languages" not in state:
+        return dropped  # v1 documents are validated by their own migration
+    drop_wrong_types(state, _STATE_TYPES)
+    if isinstance(state.get("preferences"), dict):
+        drop_bad_numbers(state["preferences"], "preferences")
+    for language, data in list(state["languages"].items()):
+        if not isinstance(data, dict):
+            drop(state["languages"], language, f"languages.{language}")
+            continue
+        prefix = f"{language}."
+        drop_wrong_types(data, _LANGUAGE_TYPES, prefix)
+        for section in ("profile", "daily_summary", "conversation_memory"):
+            if section in data:
+                drop_bad_numbers(data[section], section, prefix)
+        profile = data.get("profile", {})
+        if "current_level" in profile and profile["current_level"] not in LEVELS:
+            drop(profile, "current_level", prefix + "profile.current_level")
+        if "learning_goals" in profile and not isinstance(profile["learning_goals"], list):
+            drop(profile, "learning_goals", prefix + "profile.learning_goals")
+        memory = data.get("conversation_memory", {})
+        drop_wrong_types(memory, {**dict.fromkeys(_CONVERSATION_LISTS, list), "last_video_context": dict}, prefix + "conversation_memory.")
+        for section, numbers in (("review_queue", ("interval_days", "missed_count", "success_count")), ("mistake_memory", ("frequency", "review_successes"))):
+            for key, item in list(data.get(section, {}).items()):
+                if not isinstance(item, dict):
+                    drop(data[section], key, f"{prefix}{section}.{key}")
+                    continue
+                for field in numbers:
+                    if field in item and not _is_number(item[field]):
+                        drop(item, field, f"{prefix}{section}.{field}")
+    return dropped
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def _recover_corrupt_state(path: Path, language: str) -> dict[str, Any]:
     path.parent.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    backup_path = path.with_name(f"{path.stem}.corrupt.{timestamp}{path.suffix}")
-    index = 1
-    while backup_path.exists():
-        backup_path = path.with_name(f"{path.stem}.corrupt.{timestamp}.{index}{path.suffix}")
-        index += 1
+    backup_path = _corrupt_backup_path(path)
     path.replace(backup_path)
     state = default_state(language)
     state["_recovered_from_corruption"] = True
@@ -168,8 +254,19 @@ def _recover_corrupt_state(path: Path, language: str) -> dict[str, Any]:
     return state
 
 
+def _corrupt_backup_path(path: Path) -> Path:
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup_path = path.with_name(f"{path.stem}.corrupt.{timestamp}{path.suffix}")
+    index = 1
+    while backup_path.exists():
+        backup_path = path.with_name(f"{path.stem}.corrupt.{timestamp}.{index}{path.suffix}")
+        index += 1
+    return backup_path
+
+
 def migrate_state(state: dict[str, Any], language: str) -> dict[str, Any]:
-    if state.get("schema_version") == 2 and isinstance(state.get("languages"), dict):
+    # A `languages` block only exists in v2, even if the version marker was lost.
+    if isinstance(state.get("languages"), dict):
         return _normalize_v2_state(state, language)
     return _migrate_v1_to_v2(state, language)
 
@@ -272,15 +369,16 @@ def record_practice_session(
     Streaks are language-specific because each language has its own profile and
     history. The first practice keeps the default 1-day streak, same-day
     practice does not double-count, consecutive days increment, and gaps reset
-    to one active day. When a new local day starts, the language daily summary is
+    to one active day. Days follow the learner's own calendar, not UTC, so evening
+    practice west of Greenwich does not skip a day. When a new local day starts, the language daily summary is
     reset so Home recommendations and progress copy describe today's practice.
     """
 
-    moment = practiced_at or datetime.now(timezone.utc)
+    moment = practiced_at or datetime.now(timezone.utc).astimezone()
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
-    moment = moment.astimezone(timezone.utc).replace(microsecond=0)
     today = moment.date()
+    moment = moment.astimezone(timezone.utc).replace(microsecond=0)
 
     data = language_state(state, language)
     profile = data["profile"]
@@ -323,7 +421,7 @@ def _profile_practice_date(profile: dict[str, Any]) -> date | None:
             return None
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(timezone.utc).date()
+        return parsed.astimezone().date()
     return None
 
 
@@ -351,7 +449,7 @@ def record_mistake(state: dict[str, Any], mistake: dict[str, Any], language: str
     corrected = str(mistake.get("corrected_form", ""))
     skill = str(mistake.get("skill", "other") or "other")
     topic = str(mistake.get("topic", "general") or "general")
-    mistake_id = mistake.get("id") or f"mistake_{_slugify('_'.join([incorrect, corrected, skill, topic]))}"
+    mistake_id = mistake.get("id") or _mistake_id(mistake_memory, incorrect, corrected, skill, topic)
     now = utc_now()
     existing = mistake_memory.get(mistake_id, {})
     next_review = mistake.get("next_review", existing.get("next_review"))
@@ -393,6 +491,22 @@ def record_mistake(state: dict[str, Any], mistake: dict[str, Any], language: str
     }
     language_data["updated_at"] = now
     return record
+
+
+def _mistake_id(mistakes: dict[str, Any], incorrect: str, corrected: str, skill: str, topic: str) -> str:
+    text = "_".join([incorrect, corrected, skill, topic])
+    base = f"mistake_{_slugify(text)}"
+    wanted = (incorrect, corrected, skill, topic)
+    fields = ("incorrect_form", "corrected_form", "skill", "topic")
+    candidates = [base]
+    if not text.isascii():
+        # The slug drops Devanagari and accents, which made different mistakes share one ID.
+        candidates.append(f"{base}_{hashlib.sha256(text.encode()).hexdigest()[:10]}")
+    for candidate in candidates:
+        record = mistakes.get(candidate)
+        if isinstance(record, dict) and tuple(str(record.get(field, "")) for field in fields) == wanted:
+            return candidate
+    return candidates[-1]
 
 
 def add_event(state: dict[str, Any], event: dict[str, Any], language: str | None = None) -> dict[str, Any]:
@@ -846,9 +960,10 @@ def _bounded_score(value: Any) -> float:
 
 def _as_float(value: Any, default: float) -> float:
     try:
-        return float(value)
-    except (TypeError, ValueError):
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
         return default
+    return number if math.isfinite(number) else default
 
 
 def _slugify(value: Any) -> str:
