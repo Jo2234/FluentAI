@@ -65,6 +65,30 @@ class ModelFailureProvider(FakeOpenAIProvider):
         return lesson
 
 
+class SlowGradeAndTutorProvider(FakeOpenAIProvider):
+    delay = 0.3
+    tutor_prompts = []
+
+    def evaluate_conversation_reply(self, state, topic, learner_text):
+        import time
+        time.sleep(self.delay)
+        return {"score": 0.2, "understandable": True, "correction": "Me gusta la pizza.",
+                "incorrect_form": "Me gusto pizza", "corrected_form": "Me gusta la pizza",
+                "error_category": "wrong_conjugation", "feedback": "Use gusta with the thing you like.",
+                "blocked_meaning": False}
+
+    def conversation_tutor_reply(self, topic, state, transcript, phase, fallback):
+        import time
+        time.sleep(self.delay)
+        type(self).tutor_prompts.append([turn.feedback for turn in transcript])
+        return "¿Qué pizza te gusta más?"
+
+
+class SlowGradeEmptyTutorProvider(SlowGradeAndTutorProvider):
+    def conversation_tutor_reply(self, topic, state, transcript, phase, fallback):
+        return ""
+
+
 def conversation_session():
     topic = {
         "topic": "likes and food",
@@ -118,6 +142,40 @@ class ReliabilityTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(EmptyTwiceProvider.calls, 2)
         expected = build_follow_up(session["topic"], "No sé", result["turn"]["score"], 1, default_state("Spanish"))
+        self.assertEqual(result["tutor_message"], expected)
+        self.assertIn("[Conversation Orchestrator] Used recovery prompt after empty model response.", result["logs"])
+
+    def test_turn_grade_and_tutor_reply_run_concurrently_and_model_grade_is_saved(self):
+        import time
+        SlowGradeAndTutorProvider.tutor_prompts = []
+        with TemporaryDirectory() as tmpdir, patch("fluent_ai.desktop_bridge.OpenAIProvider", SlowGradeAndTutorProvider):
+            state_path = str(Path(tmpdir) / "progress.json")
+            started = time.perf_counter()
+            result = conversation_reply({"state_path": state_path, "language": "Spanish",
+                                         "session": conversation_session(), "message": "Me gusto pizza",
+                                         "tutor_message": "¿Qué comida te gusta?"})
+            elapsed = time.perf_counter() - started
+            saved = load_state(Path(state_path))
+
+        self.assertTrue(result["ok"])
+        self.assertLess(elapsed, 2 * SlowGradeAndTutorProvider.delay - 0.05)
+        self.assertEqual(result["tutor_message"], "¿Qué pizza te gusta más?")
+        self.assertEqual(result["turn"]["score"], 0.2)
+        self.assertEqual(result["turn"]["feedback"], "Use gusta with the thing you like.")
+        self.assertEqual(result["session"]["turns"][0]["score"], 0.2)
+        # The tutor drafted without the pending grade, never with a stale or invented one.
+        self.assertEqual(SlowGradeAndTutorProvider.tutor_prompts, [[""]])
+        self.assertTrue(conversation_memory(saved, "Spanish"))
+
+    def test_turn_recovery_fallback_uses_the_model_grade(self):
+        with TemporaryDirectory() as tmpdir, patch("fluent_ai.desktop_bridge.OpenAIProvider", SlowGradeEmptyTutorProvider):
+            session = conversation_session()
+            result = conversation_reply({"state_path": str(Path(tmpdir) / "progress.json"), "language": "Spanish",
+                                         "session": session, "message": "Me gusta la pizza con queso",
+                                         "tutor_message": "¿Qué comida te gusta?"})
+
+        self.assertTrue(result["ok"])
+        expected = build_follow_up(session["topic"], "Me gusta la pizza con queso", 0.2, 1, default_state("Spanish"))
         self.assertEqual(result["tutor_message"], expected)
         self.assertIn("[Conversation Orchestrator] Used recovery prompt after empty model response.", result["logs"])
 

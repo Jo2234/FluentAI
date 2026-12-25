@@ -9,6 +9,7 @@ import os
 import re
 import sys
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -711,12 +712,6 @@ def conversation_reply(payload: dict[str, Any]) -> dict[str, Any]:
             "profile": profile_for(state, provider),
         }
 
-    score, feedback, correction, mistake = evaluate_reply_with_provider(
-        topic,
-        learner_text,
-        state,
-        getattr(provider, "evaluate_conversation_reply", None),
-    )
     turn = {
         "turn_number": turn_number,
         "tutor_text": str(payload.get("tutor_message") or ""),
@@ -725,16 +720,31 @@ def conversation_reply(payload: dict[str, Any]) -> dict[str, Any]:
         "complexity": topic["complexity"],
         "video_on": bool(session.get("video_on")),
         "video_object": session.get("video_object") if session.get("video_on") else None,
-        "score": score,
-        "feedback": feedback,
-        "correction": correction,
-        "mistake": mistake,
     }
+    # Grade and draft the tutor reply concurrently: the tutor prompt sees earlier
+    # turns' feedback and a fallback built from the instant local score, while the
+    # model grade alone decides what is saved to learner memory.
+    local_score = evaluate_reply_with_metadata(topic, learner_text, state)[0]
+    pending_turn = {**turn, "score": local_score, "feedback": "", "correction": None, "mistake": None}
+    transcript = [_turn_from_dict(item) for item in turns] + [_turn_from_dict(pending_turn)]
+    fallback = build_follow_up(topic, learner_text, local_score, turn_number, state)
+    if hasattr(provider, "_load_client"):
+        provider._load_client()  # Share one SDK client across both threads.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        grading = pool.submit(
+            evaluate_reply_with_provider,
+            topic,
+            learner_text,
+            state,
+            getattr(provider, "evaluate_conversation_reply", None),
+        )
+        tutor_text, recovery_used = _safe_tutor_reply(provider, payload, topic, state, transcript, "follow_up", fallback)
+        score, feedback, correction, mistake = grading.result()
+    turn.update(score=score, feedback=feedback, correction=correction, mistake=mistake)
     turns.append(turn)
-
-    transcript = [_turn_from_dict(item) for item in turns]
-    fallback = build_follow_up(topic, learner_text, score, turn_number, state)
-    tutor_text, recovery_used = _safe_tutor_reply(provider, payload, topic, state, transcript, "follow_up", fallback)
+    if recovery_used:
+        graded_fallback = " ".join(build_follow_up(topic, learner_text, score, turn_number, state).split())
+        tutor_text = graded_fallback[:500] or tutor_text
 
     with state_transaction(_path(payload), active_language(state), generation=state["memory_generation"]) as state:
         apply_conversation_turn_progress(state, topic, turn, is_first_turn=turn_number == 1)
