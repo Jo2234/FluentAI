@@ -2766,11 +2766,29 @@
       return p;
     }
 
+    // One text node per log line, appended incrementally and capped, so each call is O(lines added)
+    // instead of rewriting the whole ever-growing log.
+    const AGENT_LOG_PLACEHOLDER = "Agent logs will appear here.";
+    const AGENT_LOG_MAX_LINES = 500;
+
     function appendLogs(logs) {
       if (!logs || !logs.length) return;
-      const previous = els.agentLogs.textContent === "Agent logs will appear here." ? "" : els.agentLogs.textContent + "\n";
-      els.agentLogs.textContent = previous + logs.join("\n");
-      els.agentLogs.scrollTop = els.agentLogs.scrollHeight;
+      const box = els.agentLogs;
+      const first = box.firstChild;
+      if (first && box.childNodes.length === 1 && first.nodeValue === AGENT_LOG_PLACEHOLDER) first.remove();
+      const fragment = document.createDocumentFragment();
+      let empty = !box.firstChild;
+      for (const line of logs) {
+        fragment.append(document.createTextNode(`${empty ? "" : "\n"}${line == null ? "" : line}`));
+        empty = false;
+      }
+      box.append(fragment);
+      const excess = box.childNodes.length - AGENT_LOG_MAX_LINES;
+      if (excess > 0) {
+        for (let i = 0; i < excess; i++) box.firstChild.remove();
+        box.firstChild.nodeValue = box.firstChild.nodeValue.slice(1); // new head keeps no leading "\n"
+      }
+      box.scrollTop = box.scrollHeight;
     }
 
     function syncAgentLogPanel() {
