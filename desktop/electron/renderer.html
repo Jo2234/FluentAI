@@ -4576,6 +4576,13 @@
       renderMemoryInspector(result);
     }
 
+    const MEMORY_TABLE_ROWS = 10;
+
+    // Tables show only the first rows, so format just those; "Show JSON" keeps the full payload.
+    function shownRows(items) {
+      return (items || []).slice(0, MEMORY_TABLE_ROWS);
+    }
+
     function renderMemoryInspector(memory) {
       els.memoryInspectorContent.replaceChildren(
         memorySection("Profile", [
@@ -4583,23 +4590,23 @@
           ["Level", memory.profile && memory.profile.current_level],
           ["Goal", memory.profile && (memory.profile.first_practice_goal || (memory.profile.learning_goals || [])[0])],
         ]),
-        memoryTableSection("Skills", ["Skill", "Score", "Trend"], (memory.skills || []).map((item) => [
+        memoryTableSection("Skills", ["Skill", "Score", "Trend"], shownRows(memory.skills).map((item) => [
           item.name,
           percent(item.score),
           item.trend || "flat",
         ])),
-        memoryTableSection("Topic mastery", ["Topic", "Recognition", "Recall", "Speaking"], (memory.topic_mastery || []).map((item) => [
+        memoryTableSection("Topic mastery", ["Topic", "Recognition", "Recall", "Speaking"], shownRows(memory.topic_mastery).map((item) => [
           item.topic,
           percent(item.recognition),
           percent(item.recall),
           percent(item.spoken_use),
         ])),
-        memoryTableSection("Mistakes", ["Incorrect", "Corrected", "Topic"], (memory.mistakes || []).map((item) => [
+        memoryTableSection("Mistakes", ["Incorrect", "Corrected", "Topic"], shownRows(memory.mistakes).map((item) => [
           item.incorrect_form || "",
           item.corrected_form || "",
           item.topic || "",
         ])),
-        memoryTableSection("Review queue", ["Target", "Skill", "Due"], (memory.review_queue || []).map((item) => [
+        memoryTableSection("Review queue", ["Target", "Skill", "Due"], shownRows(memory.review_queue).map((item) => [
           item.target || "",
           item.skill || "",
           item.due_at ? formatDueDate(item.due_at) : "",
@@ -4648,7 +4655,7 @@
       headings.forEach((heading) => headRow.append(text("th", heading)));
       thead.append(headRow);
       const tbody = document.createElement("tbody");
-      rows.slice(0, 10).forEach((row) => {
+      rows.slice(0, MEMORY_TABLE_ROWS).forEach((row) => {
         const tr = document.createElement("tr");
         row.forEach((cell) => tr.append(text("td", cell == null || cell === "" ? "none" : String(cell))));
         tbody.append(tr);
