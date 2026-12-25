@@ -55,3 +55,8 @@ The spec's hardcoded dependency list failed on openai 3.76 (`PackageNotFoundErro
 ## Bridge status cost (2026-12-25)
 
 `OpenAIProvider.status()` now checks the SDK is installed instead of importing it and building a client. With a key set, `status`, `home_summary` and `vision_analyze_frame` spawns fell from ~240 ms to ~45 ms CPU and from ~59 MB to ~26 MB peak RSS (median of 10, mocked/no network). Model calls still import the SDK lazily; the bridge build smoke runs `--check-openai-sdk` to prove the bundle imports it.
+
+## Phrase replay cache (2026-12-25)
+
+- Renderer keeps successful `phrase_audio` data URLs in a 40-entry LRU keyed by language, memory generation and normalized phrase; failures are never cached; language switch, language reset and delete-all clear it. Each replay previously spawned the bridge (~240 ms on a disk-cache hit) and returned ~40 KB of base64.
+- Hidden-Electron harness with a fake bridge (240 ms simulated delay, 40 KB payload), 10 clicks on one phrase: click→`play()` replay median 242.5 ms → 0.1 ms; bridge calls 10 → 1. Not measured: real IPC/spawn and audio decode. Renderer test covers second play skipping IPC, different phrase calling it, LRU bound and delete-all clearing.
