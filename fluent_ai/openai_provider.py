@@ -550,7 +550,7 @@ def _realtime_turn_detection(state: dict[str, Any] | None = None) -> dict[str, A
         "threshold": _env_float("OPENAI_REALTIME_VAD_THRESHOLD", 0.65, 0.3, 0.95),
         "prefix_padding_ms": _env_int("OPENAI_REALTIME_PREFIX_PADDING_MS", 450, 150, 1000),
         "silence_duration_ms": _env_int("OPENAI_REALTIME_SILENCE_MS", default_silence, 1400, 4200),
-        "idle_timeout_ms": _env_int("OPENAI_REALTIME_IDLE_PROMPT_MS", 6500, 3500, 11000),
+        "idle_timeout_ms": _env_int("OPENAI_REALTIME_IDLE_PROMPT_MS", 6500, 5000, 11000),  # API accepts 5000-30000
         "create_response": True,
         "interrupt_response": False,
     }
