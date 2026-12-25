@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import ssl
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -26,6 +28,16 @@ ALLOWED_QUIZ_ERROR_CATEGORIES = {
 
 ALLOWED_QUIZ_SEVERITIES = {"low", "medium", "high"}
 
+# Network deadline policy for SDK calls. The read timeout matches the previous 30s budget so
+# slow-but-alive responses behave exactly as before; connect is short so dropped Wi-Fi fails fast.
+OPENAI_READ_TIMEOUT_S = 30.0
+OPENAI_CONNECT_TIMEOUT_S = 10.0
+# Same retry budget as the SDK default (2), applied to retryable HTTP statuses and non-timeout
+# connection errors. Timeouts are never retried: on a hanging network each retry costs a full timeout.
+OPENAI_MAX_RETRIES = 2
+# After a timeout or exhausted connection retries, later calls on this provider skip the network.
+NETWORK_CIRCUIT_COOLDOWN_S = 60.0
+
 
 NATURAL_TURN_POLICY = """
 Natural conversation policy:
@@ -46,7 +58,9 @@ class OpenAIProvider:
         self.reasoning_effort = os.getenv("OPENAI_REASONING_EFFORT", "low")
         self.verbosity = os.getenv("OPENAI_VERBOSITY", "low")
         self.last_error: str | None = None
+        self.network_logs: list[str] = []
         self._client = None
+        self._network_circuit_open_until = 0.0
 
     @property
     def available(self) -> bool:
@@ -279,7 +293,8 @@ Requirements:
         if client is None:
             return None
         try:
-            response = client.audio.speech.create(
+            response = self._network_call(
+                client.audio.speech.create,
                 model=os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
                 voice=voice,
                 input=f"{language} phrase: {phrase}",
@@ -289,7 +304,8 @@ Requirements:
             return response.read()
         except TypeError:
             try:
-                response = client.audio.speech.create(
+                response = self._network_call(
+                    client.audio.speech.create,
                     model=os.getenv("OPENAI_TTS_MODEL", "tts-1"),
                     voice=voice,
                     input=f"{language} phrase: {phrase}",
@@ -460,7 +476,7 @@ Phase: {phase}
             return None
 
         try:
-            self._client = OpenAI(api_key=self.api_key, timeout=30)
+            self._client = OpenAI(api_key=self.api_key, timeout=_openai_timeout(), max_retries=0)
         except Exception as exc:  # pragma: no cover - defensive.
             self.last_error = f"OpenAI client setup failed: {exc.__class__.__name__}"
             return None
@@ -478,9 +494,10 @@ Phase: {phase}
             "text": {"verbosity": self.verbosity},
         }
         try:
-            response = client.responses.create(**kwargs)
-        except TypeError:
-            response = client.responses.create(model=self.model, input=prompt)
+            try:
+                response = self._network_call(client.responses.create, **kwargs)
+            except TypeError:
+                response = self._network_call(client.responses.create, model=self.model, input=prompt)
         except Exception as exc:
             self.last_error = _safe_error(exc)
             return ""
@@ -489,6 +506,81 @@ Phase: {phase}
         if output_text:
             return output_text
         return str(response)
+
+
+    def _network_call(self, create: Any, **kwargs: Any) -> Any:
+        """Call an SDK method with the SDK's status retries, but fail fast on a dead network.
+
+        A timeout (or connection errors that survive retries) opens a per-provider circuit, so the
+        remaining model calls in the same bridge command or web request return to their existing
+        fallback immediately instead of each waiting out their own timeouts.
+        """
+        if time.monotonic() < self._network_circuit_open_until:
+            raise NetworkCircuitOpen(
+                "Skipped OpenAI call: the network failed earlier in this request (circuit open)."
+            )
+        for attempt in range(OPENAI_MAX_RETRIES + 1):
+            try:
+                return create(**kwargs)
+            except Exception as exc:
+                kind = _network_error_kind(exc)
+                retries_left = attempt < OPENAI_MAX_RETRIES
+                if kind == "timeout" or (kind == "connection" and not retries_left):
+                    self._open_network_circuit(exc)
+                    raise
+                if not retries_left or not (kind == "connection" or _retryable_status(exc)):
+                    raise
+                time.sleep(_retry_delay(exc, attempt))
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def _open_network_circuit(self, exc: Exception) -> None:
+        self._network_circuit_open_until = time.monotonic() + NETWORK_CIRCUIT_COOLDOWN_S
+        self.network_logs.append(
+            f"[Network Agent] {exc.__class__.__name__}: skipping further OpenAI calls for "
+            f"{NETWORK_CIRCUIT_COOLDOWN_S:.0f}s and using local fallbacks."
+        )
+
+
+class NetworkCircuitOpen(Exception):
+    """Raised instead of a network call while the provider's circuit is open."""
+
+
+def _openai_timeout() -> Any:
+    # openai re-exports its HTTP client's Timeout (httpx in 1.x, httpx2 in 3.x), so use that
+    # rather than importing either client directly. Imported lazily like the SDK itself.
+    try:
+        from openai import Timeout
+    except Exception:  # pragma: no cover - depends on local package state.
+        return OPENAI_READ_TIMEOUT_S
+    return Timeout(OPENAI_READ_TIMEOUT_S, connect=OPENAI_CONNECT_TIMEOUT_S)
+
+
+def _network_error_kind(exc: Exception) -> str | None:
+    """Classify SDK network failures by class name so no module-level openai import is needed."""
+    names = {cls.__name__ for cls in type(exc).__mro__}
+    if "APITimeoutError" in names or isinstance(exc, TimeoutError):
+        return "timeout"
+    if "APIConnectionError" in names or isinstance(exc, ConnectionError):
+        return "connection"
+    return None
+
+
+def _retryable_status(exc: Exception) -> bool:
+    # Mirrors the SDK's default policy: 408, 409, 429 and 5xx responses are retried.
+    status = getattr(exc, "status_code", None)
+    return isinstance(status, int) and (status in (408, 409, 429) or status >= 500)
+
+
+def _retry_delay(exc: Exception, attempt: int) -> float:
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None) or {}
+    try:
+        retry_after = float(headers.get("retry-after", ""))
+    except (TypeError, ValueError, AttributeError):
+        retry_after = -1.0
+    if 0 < retry_after <= 60:
+        return retry_after
+    return min(0.5 * (2**attempt), 8.0) * (1 - 0.25 * random.random())
 
 
 def _certifi_ssl_context() -> ssl.SSLContext:

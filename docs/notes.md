@@ -28,6 +28,12 @@ Current behavior is documented in [architecture](GAP_AND_DESIGN.md), [curriculum
 - Authorized browser-shaped and originless requests persist disposable state. VM tests check that both the shared and fallback browser renderers send the token, and that Electron IPC makes no HTTP calls. 145 Python tests, JS checks, Ruff, and mocked smoke passed.
 - Limits: no real-browser, Electron window, camera, or paid-provider run was part of this validation. Intentional breaks are non-loopback `--host`, tokenless scripts, empty or non-object POST bodies, and plain `ThreadingHTTPServer` embedding.
 
+## Network deadline (2026-12-25)
+
+- Decision: SDK calls use a 30s read / 10s connect timeout and no SDK retries; the provider retries 408/409/429/5xx and non-timeout connection errors (budget 2, as the SDK did) but never timeouts. A timeout or exhausted connection retries opens a per-provider circuit for 60s, so later model calls in the same bridge command or web request skip straight to existing fallbacks and log `[Network Agent]`. Providers are per command/request, so one blip does not disable later requests.
+- Validation (fake key, local fake servers, timeouts scaled 1/30, HTTP attempts counted): `conversation_reply` on an endpoint that accepts but never answers fell from 9 attempts (~274s at real timeouts) to 1 (~30s); connect blackhole (10.255.255.1) from ~274s to ~10s; refused from 4.3s to 1.5s; `lesson_start` hang from ~91s to ~30s. Slow-but-alive (27s) and healthy servers kept identical call counts and replies. 154 Python tests, Ruff, and mocked smoke passed.
+- Limits: a single transient timeout is no longer retried (fallback after ~30s instead of another 30s wait). Electron `runBridge` still has no outer deadline.
+
 ## Provenance
 
 The full construction log and original five design proposals remain available in [the pre-cleanup Git snapshot](https://github.com/Jo2234/FluentAI/tree/d923a6a49243ed19cbad3c3470e165157f2c34b0). In that snapshot, `notes.md` records dated work and validation, and `docs/` contains the original north-star, schema, onboarding, curriculum, and packaging proposals. Their work-package assignments, future-tense descriptions, and old source line numbers are historical, not current implementation instructions. Git history retains authorship and the evolution of those decisions.
