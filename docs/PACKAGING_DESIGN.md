@@ -6,7 +6,7 @@ Electron Builder packages `desktop/electron/**` and the PyInstaller bridge from 
 
 This keeps one Python learning engine across CLI, browser, and desktop while removing a checkout/Python-install dependency from the packaged runtime. A bundled Python distribution remains an alternative if PyInstaller becomes unsuitable; rewriting the bridge in Node would duplicate the learning engine and is not the current design. The Tk launcher is retired.
 
-The PyInstaller spec collects the OpenAI dependency graph, curriculum assets, and certificates. Direct provider HTTPS calls use certifi for certificate verification. Build checks must exercise the binary outside the checkout to catch accidental source/environment dependencies.
+The PyInstaller spec collects the OpenAI dependency graph (read from installed package metadata, so it follows SDK dependency changes), curriculum assets, and certificates. Direct provider HTTPS calls use certifi for certificate verification. Build checks must exercise the binary outside the checkout to catch accidental source/environment dependencies.
 
 ## Build and local verification
 
