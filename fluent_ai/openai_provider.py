@@ -282,8 +282,8 @@ Requirements:
             response = client.audio.speech.create(
                 model=os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
                 voice=voice,
-                input=f"{language} phrase: {phrase}",
-                instructions=f"Speak only the {language} phrase naturally for language listening practice.",
+                input=phrase,
+                instructions=f"This is {language}. Speak only the phrase, naturally, for language listening practice.",
                 response_format="mp3",
             )
             return response.read()
@@ -292,7 +292,7 @@ Requirements:
                 response = client.audio.speech.create(
                     model=os.getenv("OPENAI_TTS_MODEL", "tts-1"),
                     voice=voice,
-                    input=f"{language} phrase: {phrase}",
+                    input=phrase,
                     response_format="mp3",
                 )
                 return response.read()
