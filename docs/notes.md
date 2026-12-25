@@ -70,3 +70,8 @@ The spec's hardcoded dependency list failed on openai 3.76 (`PackageNotFoundErro
 
 - Decision: inspector tables slice skills, topic mastery, mistakes, and the review queue to the 10 displayed rows before formatting. Same order and rows; the bridge payload and "Show JSON" stay complete.
 - Evidence (Electron, synthetic states): first render 7 → 6 ms (432 KB state), 21 → 5 ms (8.8 MB, 1,000 mistakes), 54 → 6 ms (21 MB, 3,000 mistakes); re-render 58 → 10 ms at 21 MB. JS scenario checks identical rows, 10 date-format calls instead of 25, and a full JSON view. 145 Python tests, JS checks, Ruff, and mocked smoke passed.
+
+## Video-call compositing (2026-12-25)
+
+- Decision: while a live camera track is shown, `body.video-call-live` turns off `backdrop-filter` on panes/header/log panel and the video overlay; the overlay fill goes from 0.68 to 0.84 alpha. Non-video screens keep the blur.
+- Evidence (Electron, synthetic camera, 15 s samples, 2 runs each): GPU process 13.5/13.8% → 6.1/5.9% of a core; renderer 2.7/2.9% → 2.8/2.7%; idle home unchanged (~0%). JS scenario asserts the class toggles on video, stop, and audio-only. 145 Python tests, JS checks, Ruff, and mocked smoke passed.
