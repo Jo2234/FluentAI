@@ -80,5 +80,6 @@ PY
 run_status_smoke "self-contained"
 run_status_smoke "missing-key"
 run_status_smoke "sdk-import"
+(cd "$SMOKE_CWD" && env -u PYTHONPATH -u PYTHONHOME "$BRIDGE" --check-openai-sdk)
 
 du -sh "$DIST_DIR/fluentai-bridge"

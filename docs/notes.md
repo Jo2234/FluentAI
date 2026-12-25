@@ -41,3 +41,7 @@ The same recording gained explanatory synthetic narration and captions on 2026-0
 ## Live API recording (2026-09-13)
 
 Replaced the portfolio video and screenshot with a continuous real-provider capture: five completed GPT-5.5 Responses calls, generated lesson, specific quiz/tutor feedback, and persistence of 55 XP plus three reviews. Used a disposable A1 profile, with no existing private learner data. Nine explanatory narration cues accompany the 93-second video. Validation passed 133 Python tests and 11 JavaScript renderer scenarios; microphone, camera, and Realtime voice were outside this recording's scope. See [capture provenance](DEMO.md).
+
+## Bridge status cost (2026-12-25)
+
+`OpenAIProvider.status()` now checks the SDK is installed instead of importing it and building a client. With a key set, `status`, `home_summary` and `vision_analyze_frame` spawns fell from ~240 ms to ~45 ms CPU and from ~59 MB to ~26 MB peak RSS (median of 10, mocked/no network). Model calls still import the SDK lazily; the bridge build smoke runs `--check-openai-sdk` to prove the bundle imports it.
