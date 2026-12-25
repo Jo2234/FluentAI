@@ -84,6 +84,29 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(profile_state(final, 'Spanish')['xp'], 16)
         self.assertEqual(profile_state(final, 'French')['xp'], 16)
 
+    def test_transaction_commits_without_reparsing_the_file(self):
+        from fluent_ai import state as state_module
+        calls = []
+        original = state_module.load_state
+
+        def counting(*args, **kwargs):
+            calls.append(args)
+            return original(*args, **kwargs)
+
+        with patch.object(state_module, 'load_state', counting):
+            with state_transaction(self.path, 'Spanish') as latest:
+                profile_state(latest)['xp'] = 41
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(profile_state(load_state(self.path))['xp'], 41)
+
+    def test_write_inside_transaction_still_conflicts(self):
+        with self.assertRaises(StateConflict):
+            with state_transaction(self.path, 'Spanish') as latest:
+                with state_transaction(self.path, 'Spanish') as nested:
+                    profile_state(nested)['xp'] = 7
+                profile_state(latest)['xp'] = 3
+        self.assertEqual(profile_state(load_state(self.path))['xp'], 7)
+
     def test_stale_snapshot_cannot_overwrite_newer_progress(self):
         stale = load_state(self.path)
         with state_transaction(self.path, 'French') as latest:
