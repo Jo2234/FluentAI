@@ -112,6 +112,8 @@ OPENAI_REALTIME_IDLE_PROMPT_MS=6500
 OPENAI_REALTIME_VAD_THRESHOLD=0.65
 ```
 
+Grading (quiz answers and typed conversation turns) uses `OPENAI_MODEL` unless `OPENAI_GRADER_MODEL` names a cheaper model; status logs show the grader when it differs. Validate grading quality before switching it.
+
 Video context uses `OPENAI_VISION_MODEL`, defaulting to `gpt-4.1-mini` for faster camera-frame descriptions. The app refreshes the camera context roughly every 3.5 seconds while video is on, shows the model/confidence in the UI, and tells the tutor not to guess when the object is unclear.
 
 ## Browser app

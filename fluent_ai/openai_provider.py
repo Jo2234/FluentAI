@@ -43,6 +43,8 @@ class OpenAIProvider:
         load_env_file()
         self.api_key = os.getenv("OPENAI_API_KEY")
         self.model = openai_model()
+        # Optional cheaper model for quiz/turn grading; defaults to the main model.
+        self.grader_model = os.getenv("OPENAI_GRADER_MODEL", "").strip() or self.model
         self.reasoning_effort = os.getenv("OPENAI_REASONING_EFFORT", "low")
         self.verbosity = os.getenv("OPENAI_VERBOSITY", "low")
         self.last_error: str | None = None
@@ -57,6 +59,8 @@ class OpenAIProvider:
             return "OpenAI required: OPENAI_API_KEY is not set."
         if self._load_client() is None:
             return f"OpenAI disabled: {self.last_error}"
+        if self.grader_model != self.model:
+            return f"OpenAI enabled: model {self.model}; grader {self.grader_model}."
         return f"OpenAI enabled: model {self.model}."
 
     def realtime_client_secret(
@@ -344,7 +348,7 @@ Lesson context:
 Items:
 {json.dumps(items, ensure_ascii=True)}
 """
-        data = _extract_json(self._text_response(prompt))
+        data = _extract_json(self._grader_response(prompt))
         if not isinstance(data, list) or len(data) != len(items):
             return None
         return [_validate_quiz_grade(item) for item in data]
@@ -392,7 +396,7 @@ Learner context:
 Learner reply:
 {learner_text}
 """
-        data = _extract_json(self._text_response(prompt))
+        data = _extract_json(self._grader_response(prompt))
         return _validate_conversation_grade(data)
 
     def conversation_tutor_reply(
@@ -466,21 +470,27 @@ Phase: {phase}
             return None
         return self._client
 
+    def _grader_response(self, prompt: str) -> str:
+        if self.grader_model == self.model:
+            return self._text_response(prompt)
+        return self._model_response(prompt, self.grader_model)
+
     def _text_response(self, prompt: str) -> str:
+        return self._model_response(prompt, self.model)
+
+    def _model_response(self, prompt: str, model: str) -> str:
         client = self._load_client()
         if client is None:
             return ""
 
-        kwargs: dict[str, Any] = {
-            "model": self.model,
-            "input": prompt,
-            "reasoning": {"effort": self.reasoning_effort},
-            "text": {"verbosity": self.verbosity},
-        }
+        kwargs: dict[str, Any] = {"model": model, "input": prompt}
+        if _supports_reasoning_options(model):
+            kwargs["reasoning"] = {"effort": self.reasoning_effort}
+            kwargs["text"] = {"verbosity": self.verbosity}
         try:
             response = client.responses.create(**kwargs)
         except TypeError:
-            response = client.responses.create(model=self.model, input=prompt)
+            response = client.responses.create(model=model, input=prompt)
         except Exception as exc:
             self.last_error = _safe_error(exc)
             return ""
@@ -489,6 +499,12 @@ Phase: {phase}
         if output_text:
             return output_text
         return str(response)
+
+
+def _supports_reasoning_options(model: str) -> bool:
+    """Known non-reasoning chat models reject reasoning/verbosity; send them to everything else."""
+    name = model.strip().lower().rsplit("/", 1)[-1]
+    return not name.startswith(("gpt-4", "gpt-3.5", "chatgpt-"))
 
 
 def _certifi_ssl_context() -> ssl.SSLContext:
