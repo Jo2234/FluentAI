@@ -326,8 +326,9 @@ def run_conversation(
                 mistake=mistake,
             )
         )
-        fallback_follow_up = build_follow_up(topic, learner_text, score, index, state)
-        tutor_text = _model_or_raise(tutor_reply_fn, topic, state, transcript, "follow_up", fallback_follow_up)
+        if index < turns:  # A reply after the final turn would never be shown or stored.
+            fallback_follow_up = build_follow_up(topic, learner_text, score, index, state)
+            tutor_text = _model_or_raise(tutor_reply_fn, topic, state, transcript, "follow_up", fallback_follow_up)
 
     update_conversation_progress(state, topic, transcript, video_on, video_object)
     return transcript, state, topic
