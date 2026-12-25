@@ -489,8 +489,9 @@ def _pair_items(value: Any, fallback: list[tuple[str, str]]) -> list[tuple[str, 
     return pairs or fallback
 
 
-def _lesson_bank_for_language(language: str) -> dict[str, dict[str, Any]]:
-    return curriculum.lesson_bank(language)
+def _lesson_bank_for_language(language: str) -> frozenset[str]:
+    # Callers only test membership; avoid deep-copying the whole bank per call.
+    return curriculum.lesson_topics(language)
 
 
 def _generic_lesson_bank(language: str, topic: str) -> dict[str, Any]:

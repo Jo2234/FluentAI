@@ -12,6 +12,7 @@ import fcntl
 from contextlib import contextmanager
 import re
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -601,6 +602,73 @@ def _normalize_v2_state(state: dict[str, Any], language: str) -> dict[str, Any]:
 
 
 def _normalize_language_state(language_data: dict[str, Any], language: str, updated_at: str | None = None) -> dict[str, Any]:
+    """Fill defaults and coerce records in place; skip the deep-copying rebuild when it would change nothing.
+
+    The check is content-based (no marker is stored), so it stays correct after any
+    load, replacement, or mutation of the language dict.
+    """
+    if _language_state_is_normalized(language_data):
+        return language_data
+    return _normalize_language_state_full(language_data, language, updated_at)
+
+
+@lru_cache(maxsize=1)
+def _required_keys() -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+    default = _default_language_state("Spanish", "-")
+    return tuple(default), tuple(default["profile"]), tuple(_default_conversation_memory("Spanish"))
+
+
+_TOPIC_SCORE_KEYS = ("recognition", "recall", "spoken_use", "written_use", "listening")
+
+
+def _is_bounded_score(value: Any) -> bool:
+    # Exactly what _bounded_score() returns unchanged: a float already in [0.05, 0.99] (NaN fails).
+    return type(value) is float and 0.05 <= value <= 0.99
+
+
+def _has_normalized_evidence(record: dict[str, Any]) -> bool:
+    evidence = record.get("evidence")
+    return type(evidence) is list and len(evidence) <= 8
+
+
+def _language_state_is_normalized(language_data: Any) -> bool:
+    """True only when _normalize_language_state_full() would leave the content unchanged."""
+    language_keys, profile_keys, memory_keys = _required_keys()
+    if not isinstance(language_data, dict) or any(key not in language_data for key in language_keys):
+        return False
+    profile = language_data["profile"]
+    if not isinstance(profile, dict) or any(key not in profile for key in profile_keys):
+        return False
+    skills = language_data["skills"]
+    if not isinstance(skills, dict) or "conjugation" in skills or any(skill not in skills for skill in DEFAULT_SKILLS):
+        return False
+    for record in skills.values():
+        if not (
+            isinstance(record, dict)
+            and _is_bounded_score(record.get("score"))
+            and "trend" in record
+            and "last_practiced" in record
+            and _has_normalized_evidence(record)
+        ):
+            return False
+    topics = language_data["topic_mastery"]
+    if not isinstance(topics, dict) or any(topic not in topics for topic in DEFAULT_TOPIC_MASTERY):
+        return False
+    for record in topics.values():
+        if not (
+            isinstance(record, dict)
+            and all(_is_bounded_score(record.get(key)) for key in _TOPIC_SCORE_KEYS)
+            and "review_interval_days" in record
+            and "last_success" in record
+            and "last_failure" in record
+            and _has_normalized_evidence(record)
+        ):
+            return False
+    memory = language_data["conversation_memory"]
+    return isinstance(memory, dict) and "last_video_object" not in memory and all(key in memory for key in memory_keys)
+
+
+def _normalize_language_state_full(language_data: dict[str, Any], language: str, updated_at: str | None = None) -> dict[str, Any]:
     default = _default_language_state(language, updated_at)
     for key, value in default.items():
         language_data.setdefault(key, copy.deepcopy(value))
