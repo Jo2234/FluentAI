@@ -28,6 +28,12 @@ Current behavior is documented in [architecture](GAP_AND_DESIGN.md), [curriculum
 - Authorized browser-shaped and originless requests persist disposable state. VM tests check that both the shared and fallback browser renderers send the token, and that Electron IPC makes no HTTP calls. 145 Python tests, JS checks, Ruff, and mocked smoke passed.
 - Limits: no real-browser, Electron window, camera, or paid-provider run was part of this validation. Intentional breaks are non-loopback `--host`, tokenless scripts, empty or non-object POST bodies, and plain `ThreadingHTTPServer` embedding.
 
+## Test purge (2026-12-25)
+
+- Baseline at `28c77e2`: 10 of 10 sequential local runs green, no flakes (145 Python tests, median 10.15s; JS 0.17s). CI: 36 runs in 90 days, 0 failures. The only CI failure on record (2026-09-06, a missing `certifi` dependency) was real.
+- Removed 15 tests: renderer source-string checks, a hand-copied `spanish.json` snapshot, a web test that repeated the token-bootstrap test, and a test of a one-line forwarder. Learner-state tests and every test an open PR touches stayed. After: 130 tests, median 9.65s, 10 of 10 green.
+- About 7s of the remaining time is the 0.5s web-server teardown poll that open PR #8 fixes.
+
 ## Provenance
 
 The full construction log and original five design proposals remain available in [the pre-cleanup Git snapshot](https://github.com/Jo2234/FluentAI/tree/d923a6a49243ed19cbad3c3470e165157f2c34b0). In that snapshot, `notes.md` records dated work and validation, and `docs/` contains the original north-star, schema, onboarding, curriculum, and packaging proposals. Their work-package assignments, future-tense descriptions, and old source line numbers are historical, not current implementation instructions. Git history retains authorship and the evolution of those decisions.

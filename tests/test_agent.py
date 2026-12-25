@@ -31,8 +31,6 @@ from fluent_ai.conversation import (
     visual_reply_options,
 )
 from fluent_ai.desktop_bridge import (
-    _load,
-    apply_conversation_turn_progress,
     conversation_end,
     conversation_reply,
     conversation_start,
@@ -1308,28 +1306,6 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(persisted["active_language"], "Spanish")
             self.assertEqual(set(persisted["languages"]), {"Spanish", "French"})
             self.assertEqual(persisted["languages"]["Spanish"]["profile"]["xp"], 500)
-
-    def test_bridge_turn_progress_delegates_to_shared_conversation_helper(self):
-        state = default_state("Spanish")
-        topic = {"topic": "introductions", "complexity": "beginner"}
-        turn = {
-            "turn_number": 1,
-            "tutor_text": "Hola",
-            "learner_text": "No se",
-            "topic": "introductions",
-            "complexity": "beginner",
-            "video_on": False,
-            "video_object": None,
-            "score": 0.2,
-            "feedback": "Try again.",
-            "correction": "Me llamo Ana.",
-        }
-
-        apply_conversation_turn_progress(state, topic, turn, is_first_turn=True)
-
-        types = [event["type"] for event in language_state(state)["history"]]
-        self.assertEqual(types[:2], ["conversation_started", "learner_replied"])
-        self.assertTrue(language_state(state)["mistake_memory"])
 
     def test_post_call_summary_fields_persistence_and_cap(self):
         state = default_state("Spanish")
