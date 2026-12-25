@@ -36,8 +36,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The JS checks only use node:* builtins and `node --check`, so the
+      # ~100MB Electron binary that electron's postinstall fetches is never run.
       - name: Install desktop deps
-        run: npm ci
+        run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - name: Desktop files exist
         run: test -f desktop/electron/main.js && test -f desktop/electron/renderer.html && test -f desktop/electron/preload.js
       - name: Desktop session and camera regressions
