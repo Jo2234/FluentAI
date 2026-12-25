@@ -2545,6 +2545,7 @@
       realtimePeer: null,
       realtimeChannel: null,
       realtimeSecretExpiresAt: null,
+      realtimeBaseInstructions: "",
       realtimeRefreshTimer: null,
       realtimeRefreshInFlight: false,
       remoteAudio: null,
@@ -3496,6 +3497,11 @@
     }
 
     function realtimeTutorInstruction(context) {
+      // Prefer the server-built session instructions (level, weak topics, goal) so
+      // per-response and camera updates extend them instead of replacing them.
+      if (state.realtimeBaseInstructions) {
+        return context ? `${state.realtimeBaseInstructions} ${context}` : state.realtimeBaseInstructions;
+      }
       const base = [
         `You are FluentAI, a warm live ${currentLanguage()} tutor.`,
         "Do not interrupt the learner. Wait for a real pause of about 2.5 seconds before responding.",
@@ -3618,6 +3624,7 @@
       if (identity !== state.realtimeIdentity || state.deletingMemory) throw new Error("Call was canceled.");
       renderProfile(secret.profile);
       appendLogs(secret.logs);
+      state.realtimeBaseInstructions = typeof secret.instructions === "string" ? secret.instructions : "";
       return secret;
     }
 
@@ -3761,6 +3768,7 @@
       state.callActive = false;
       state.muted = false;
       state.realtimeSecretExpiresAt = null;
+      state.realtimeBaseInstructions = "";
     }
 
     async function startRealtimeCall() {
@@ -3957,6 +3965,7 @@
             sendRealtimeEvent({
               type: "session.update",
               session: {
+                type: "realtime",
                 instructions: realtimeTutorInstruction(
                   `Use this latest camera context naturally on the learner's next turn: ${visualContextText()}. Do not speak immediately just because the camera context changed.`
                 )
@@ -3993,10 +4002,9 @@
     }
 
     function visionSignature(vision) {
-      return [
-        vision.summary || "",
-        vision.primary_object || "",
-      ].join("|").toLowerCase().replace(/\s+/g, " ").trim();
+      // Key on the object, not the free-text summary: rewording the same scene
+      // must not resend the tutor's session instructions.
+      return String(vision.primary_object || vision.summary || "").toLowerCase().replace(/\s+/g, " ").trim();
     }
 
     function shouldIgnoreSyntheticVision(vision) {
