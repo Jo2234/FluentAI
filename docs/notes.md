@@ -41,3 +41,14 @@ The same recording gained explanatory synthetic narration and captions on 2026-0
 ## Live API recording (2026-09-13)
 
 Replaced the portfolio video and screenshot with a continuous real-provider capture: five completed GPT-5.5 Responses calls, generated lesson, specific quiz/tutor feedback, and persistence of 55 XP plus three reviews. Used a disposable A1 profile, with no existing private learner data. Nine explanatory narration cues accompany the 93-second video. Validation passed 133 Python tests and 11 JavaScript renderer scenarios; microphone, camera, and Realtime voice were outside this recording's scope. See [capture provenance](DEMO.md).
+
+## Persistent light bridge (2026-12-25)
+
+- Decision: Electron keeps one `desktop_bridge serve` child for nine light, local-only commands. Model/network, placement, onboarding submit, and destructive memory commands stay on spawn per call. Failures fall back to spawning. Contract: [architecture](GAP_AND_DESIGN.md#runtime).
+- Measured on Apple silicon, dev mode (`python -m`), median of 15 served calls vs 3 spawns, through the real Node client. With the demo-size state: 0.4–3.6 ms served vs 42–44 ms spawned, 12–93x. With a fake key, provider-status commands take 1.8–4.0 ms vs 238–243 ms, 60–136x; the SDK import (about 190 ms) is paid once, while the window loads. Served and spawned responses were byte-identical for all nine commands.
+- Hidden-window Electron launch to home data, 3 runs each with a fake key: 1.03 s with `FLUENTAI_PERSISTENT_BRIDGE=0`, 0.42 s with the server. Each IPC call took 241–264 ms before; after, onboarding/status/home took 139 ms (first request), 2 ms, and 5 ms.
+- Large synthetic states: at 2.3 MB, 7–25 ms vs 50–69 ms (3–7x). At 21.6 MB, 58–182 ms vs 100–234 ms, saving about 45 ms of process start per call. Server RSS: 26 MB idle, 61 MB after the SDK import, 49 MB after 2.3 MB calls, 184 MB plateau after 21.6 MB calls. That memory is retained until restart.
+- Failure modes: a SIGKILL between calls restarted the server on the next call (182 ms on the 21.6 MB state). A SIGKILL mid-request fell back to spawning (197 ms). A SIGSTOPped server timed out after 10 s, was killed, and the call succeeded by spawn. The third failure disabled the server. No orphan servers remained after `app.quit()` or `app.exit()`.
+- Concurrency: a spawned `lesson_submit` racing served `home_summary` reads gave only old or new XP, never torn. Reads waited on the shared lock (max 87 ms on 2.3 MB). 20 served reads interleaved with 5 spawned checkpoint writes all succeeded.
+- Validation: 154 Python tests (9 new serve-mode tests), JS checks including new bridge-client fallback tests, Ruff, and mocked smoke passed.
+- Limits: the frozen PyInstaller server was not rebuilt or timed here; the build script now smoke-tests it. No packaged-window or paid-provider run.

@@ -77,8 +77,36 @@ print(json.dumps({"label": label, "ok": data["ok"], "openai_status": status}, en
 PY
 }
 
+run_serve_smoke() {
+  local output_file="$SMOKE_ROOT/serve.jsonl"
+  local state="$STATE_DIR/progress.json"
+  (
+    cd "$SMOKE_CWD"
+    printf '%s\n' \
+      "{\"id\":1,\"command\":\"status\",\"payload\":{\"state_path\":\"$state\"},\"env\":{\"OPENAI_API_KEY\":null}}" \
+      "{\"id\":2,\"command\":\"status\",\"payload\":{\"state_path\":\"$state\"},\"env\":{\"OPENAI_API_KEY\":\"dummy\"}}" \
+      "{\"id\":3,\"command\":\"status\",\"payload\":{\"state_path\":\"$state\"},\"env\":{\"OPENAI_API_KEY\":null}}" \
+      | env -u PYTHONPATH -u PYTHONHOME -u OPENAI_API_KEY "$BRIDGE" serve >"$output_file"
+  )
+
+  "$PYTHON" - "$output_file" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+lines = [json.loads(line) for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()]
+statuses = [line["result"]["profile"]["openai_status"] for line in lines]
+if [line["id"] for line in lines] != [1, 2, 3]:
+    raise SystemExit("serve smoke failed: expected three ordered responses")
+if "is not set" not in statuses[0] or "OpenAI enabled:" not in statuses[1] or "is not set" not in statuses[2]:
+    raise SystemExit(f"serve smoke failed: per-request key was not applied and restored: {statuses}")
+print(json.dumps({"label": "serve", "ok": True, "openai_status": statuses}, ensure_ascii=True))
+PY
+}
+
 run_status_smoke "self-contained"
 run_status_smoke "missing-key"
 run_status_smoke "sdk-import"
+run_serve_smoke
 
 du -sh "$DIST_DIR/fluentai-bridge"
