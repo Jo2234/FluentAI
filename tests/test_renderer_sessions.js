@@ -169,6 +169,32 @@ async function run() {
     localized.fill(220, 0, 4 * 24);
     assert.equal(h.cameraFrameChanged(original, localized), true, 'localized object changes trigger analysis');
   }
-  console.log('Renderer session/privacy/camera regressions passed (11 scenarios).');
+  {
+    const h = harness(); const sent = []; const played = []; let reply = { ok: false, error: 'offline' };
+    h.context.Audio = class { constructor(src) { this.src = src; } play() { played.push(this.src); return Promise.resolve(); } pause() {} };
+    h.bridge.phraseAudio = async p => { sent.push(p); return reply; };
+    const play = vm.runInContext('playPhraseAudio', h.context); const button = { textContent: 'Listen', disabled: false };
+    await play('Me gusta la manzana', button);
+    assert.equal(sent.length, 1); assert.equal(played.length, 0); assert.equal(button.textContent, 'Listen');
+    reply = { ok: true, mime_type: 'audio/mpeg', audio_base64: 'QUJD' };
+    await play('Me gusta la manzana', button);
+    assert.equal(sent.length, 2, 'failed phrase audio is not cached');
+    await play('  Me gusta   la manzana ', button); await play('Me gusta la manzana', button);
+    assert.equal(sent.length, 2, 'replays of the same phrase skip IPC');
+    assert.deepEqual(played, Array(3).fill('data:audio/mpeg;base64,QUJD'));
+    await play('Hola', button); assert.equal(sent.length, 3, 'a different phrase calls the bridge');
+    assert.equal(sent[2].phrase, 'Hola'); assert.equal(sent[2].language, 'Spanish');
+    h.els.languageSelect.value = 'French'; await play('Hola', button);
+    assert.equal(sent.length, 4, 'language is part of the cache key');
+    h.state.profile.memory_generation = 'epoch-2'; await play('Hola', button);
+    assert.equal(sent.length, 5, 'memory generation is part of the cache key');
+    for (let i = 0; i < 45; i++) await play(`frase ${i}`, button);
+    sent.length = 0; await play('frase 44', button); assert.equal(sent.length, 0);
+    await play('frase 0', button); assert.equal(sent.length, 1, 'cache is LRU-bounded');
+    h.bridge.memoryDeleteAll = async () => ({ ok: true, profile: { memory_generation: 'epoch-2' } });
+    await h.deleteAllMemory(); h.state.profile = { language: 'French', memory_generation: 'epoch-2' };
+    await play('frase 44', button); assert.equal(sent.length, 2, 'delete-all clears the replay cache');
+  }
+  console.log('Renderer session/privacy/camera regressions passed (12 scenarios).');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

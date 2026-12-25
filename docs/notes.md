@@ -41,3 +41,8 @@ The same recording gained explanatory synthetic narration and captions on 2026-0
 ## Live API recording (2026-09-13)
 
 Replaced the portfolio video and screenshot with a continuous real-provider capture: five completed GPT-5.5 Responses calls, generated lesson, specific quiz/tutor feedback, and persistence of 55 XP plus three reviews. Used a disposable A1 profile, with no existing private learner data. Nine explanatory narration cues accompany the 93-second video. Validation passed 133 Python tests and 11 JavaScript renderer scenarios; microphone, camera, and Realtime voice were outside this recording's scope. See [capture provenance](DEMO.md).
+
+## Phrase replay cache (2026-12-25)
+
+- Renderer keeps successful `phrase_audio` data URLs in a 40-entry LRU keyed by language, memory generation and normalized phrase; failures are never cached; language switch, language reset and delete-all clear it. Each replay previously spawned the bridge (~240 ms on a disk-cache hit) and returned ~40 KB of base64.
+- Hidden-Electron harness with a fake bridge (240 ms simulated delay, 40 KB payload), 10 clicks on one phrase: click→`play()` replay median 242.5 ms → 0.1 ms; bridge calls 10 → 1. Not measured: real IPC/spawn and audio decode. Renderer test covers second play skipping IPC, different phrase calling it, LRU bound and delete-all clearing.

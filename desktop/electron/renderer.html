@@ -4687,6 +4687,7 @@
         showError(result.error || "Language reset canceled.");
         return;
       }
+      clearPhraseAudioCache();
       if (result.profile) renderProfile(result.profile);
       await loadHomeSummary();
       if (els.memoryInspectorPanel.open) renderMemoryInspector(result.memory);
@@ -4706,6 +4707,7 @@
         state.phraseAudioElement.src = "";
         state.phraseAudioElement = null;
       }
+      clearPhraseAudioCache();
       for (const canvas of [state.cameraCanvas, state.cameraSampleCanvas]) {
         if (canvas) { canvas.width = 0; canvas.height = 0; }
       }
@@ -4954,23 +4956,63 @@
       return button;
     }
 
+    // Session replay cache: data URLs of successful phrase_audio results only (LRU-bounded), so a
+    // replay skips the bridge round trip. Keyed by language, memory generation and normalized phrase;
+    // voice is a stored preference no renderer flow changes. Cleared on language switch/reset/delete.
+    const PHRASE_AUDIO_CACHE_LIMIT = 40;
+    const phraseAudioCache = new Map();
+
+    function phraseAudioCacheKey(language, phrase) {
+      const generation = (state.profile && state.profile.memory_generation) || "";
+      return JSON.stringify([language, generation, phrase]);
+    }
+
+    function rememberPhraseAudio(key, src) {
+      phraseAudioCache.delete(key);
+      phraseAudioCache.set(key, src);
+      while (phraseAudioCache.size > PHRASE_AUDIO_CACHE_LIMIT) {
+        phraseAudioCache.delete(phraseAudioCache.keys().next().value);
+      }
+    }
+
+    function clearPhraseAudioCache() {
+      phraseAudioCache.clear();
+    }
+
     async function playPhraseAudio(phrase, button) {
       const generation = state.uiGeneration;
-      const cleaned = String(phrase || "").trim();
+      const cleaned = String(phrase || "").trim().split(/\s+/).join(" ");
       if (!cleaned) return;
+      const language = currentLanguage();
+      const cacheKey = phraseAudioCacheKey(language, cleaned);
+      const cachedSrc = phraseAudioCache.get(cacheKey);
+      if (cachedSrc) {
+        rememberPhraseAudio(cacheKey, cachedSrc);
+        try {
+          state.phraseAudioElement = new Audio(cachedSrc);
+          await state.phraseAudioElement.play();
+          appendLogs([`[Phrase Audio Agent] Replayed ${language} phrase audio from this session's memory.`]);
+        } catch (error) {
+          phraseAudioCache.delete(cacheKey);
+          showError((error && error.message) || "Could not play this phrase.");
+        }
+        return;
+      }
       const original = button.textContent;
       button.disabled = true;
       button.textContent = "Loading";
       try {
         const result = await window.fluentAI.phraseAudio(bridgePayload({
           phrase: cleaned,
-          language: currentLanguage()
+          language
         }));
         if (generation !== state.uiGeneration) return;
         if (!result || !result.ok || !result.audio_base64) {
           throw new Error((result && result.error) || "Could not generate phrase audio.");
         }
-        state.phraseAudioElement = new Audio(`data:${result.mime_type || "audio/mpeg"};base64,${result.audio_base64}`);
+        const src = `data:${result.mime_type || "audio/mpeg"};base64,${result.audio_base64}`;
+        rememberPhraseAudio(cacheKey, src);
+        state.phraseAudioElement = new Audio(src);
         await state.phraseAudioElement.play();
         appendLogs(result.logs || []);
       } catch (error) {
@@ -5383,6 +5425,7 @@
       if (!(await endRealtimeCall())) return;
       state.uiGeneration += 1;
       els.languageSelect.value = requestedLanguage;
+      clearPhraseAudioCache();
       queueLessonCheckpoint.cancel();
       state.lessonSession = null;
       state.conversationSession = null;
