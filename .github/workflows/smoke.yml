@@ -47,7 +47,6 @@ jobs:
           python-version: ${{ matrix.python-version }}
           activate-environment: true
           enable-cache: true
-          cache-python: true
           cache-dependency-glob: pyproject.toml
       - name: Install package
         run: |
