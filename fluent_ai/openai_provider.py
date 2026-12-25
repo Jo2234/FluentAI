@@ -92,6 +92,9 @@ class OpenAIProvider:
                 "audio": {
                     "input": {
                         "turn_detection": turn_detection,
+                        # Learner turns are recorded from input transcription events; they are
+                        # only emitted when transcription is enabled for the session.
+                        "transcription": {"model": os.getenv("OPENAI_REALTIME_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")},
                     },
                     "output": {
                         "voice": voice,

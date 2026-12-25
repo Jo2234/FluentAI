@@ -38,6 +38,8 @@ class NaturalConversationTests(unittest.TestCase):
         self.assertGreaterEqual(turn_detection["silence_duration_ms"], 2200)
         self.assertFalse(turn_detection["interrupt_response"])
         self.assertTrue(turn_detection["create_response"])
+        # Without input transcription, no learner turns reach checkpoints, grading or progress.
+        self.assertEqual(captured["payload"]["session"]["audio"]["input"]["transcription"], {"model": "gpt-4o-mini-transcribe"})
 
         instructions = captured["payload"]["session"]["instructions"].lower()
         self.assertIn("do not interrupt", instructions)
