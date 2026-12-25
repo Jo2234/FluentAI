@@ -1,13 +1,37 @@
 name: smoke
 
+# Prose-only changes (Markdown, docs/) cannot affect the checks below. The
+# docs/mockups JS is re-included for `npm run test:js`, and README.md because
+# pyproject.toml uses it as package metadata.
 on:
   push:
     branches: [main]
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - 'docs/mockups/**/*.js'
+      - README.md
   pull_request:
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - 'docs/mockups/**/*.js'
+      - README.md
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels that PR's older run; main keeps every run.
+concurrency:
+  group: smoke-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   python:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -30,6 +54,7 @@ jobs:
 
   node-desktop:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
