@@ -12,17 +12,19 @@ function deferred() { let resolve; const promise = new Promise(r => { resolve = 
 function harness() {
   const elements = new Map();
   const node = () => ({ listeners: {}, value: '', disabled: false, textContent: '', style: {}, classList: { toggle() {}, add() {}, remove() {} }, replaceChildren() {}, append() {}, prepend() {}, addEventListener(type, fn) { this.listeners[type] = fn; }, querySelector() { return null; }, pause() {}, play() { return Promise.resolve(); }, focus() {} });
-  const document = { getElementById(id) { if (!elements.has(id)) elements.set(id, node()); return elements.get(id); }, createElement: node, querySelector() { return elements.get('submit'); }, addEventListener() {} };
+  const bodyClasses = new Set();
+  const bodyNode = { classList: { toggle(name, force) { (force === undefined ? !bodyClasses.has(name) : force) ? bodyClasses.add(name) : bodyClasses.delete(name); }, add(name) { bodyClasses.add(name); }, remove(name) { bodyClasses.delete(name); }, contains(name) { return bodyClasses.has(name); } } };
+  const document = { body: bodyNode, getElementById(id) { if (!elements.has(id)) elements.set(id, node()); return elements.get(id); }, createElement: node, querySelector() { return elements.get('submit'); }, addEventListener() {} };
   const timers = new Map(); let timerId = 0;
   const window = { listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, close() {}, fluentAI: {}, setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }, setInterval() {}, clearInterval() {}, prompt() { return 'DELETE ALL MEMORY'; } };
   const context = vm.createContext({ window, document, crypto: { randomUUID }, console, Date, setTimeout, clearTimeout, Uint8ClampedArray, navigator: {} });
   const body = script.slice(0, script.lastIndexOf('    updateVideoPreview();\n    syncAgentLogPanel();'));
-  vm.runInContext(body + `\n globalThis.api = { state, els, setMode, endRealtimeCall, submitQuiz, deleteAllMemory, analyzeVisionInBackground, analyzeCurrentCameraFrame, cameraFrameChanged, resetVisionCapture, queueCallCheckpoint, queueLessonCheckpoint, startRealtimeCall, startLesson, startConversation, capturedCallPayload };\nrenderCallMedia = renderChat = appendLogs = showError = () => {};\nrenderProfile = p => { state.profile = p; };\nloadHomeSummary = initOnboarding = refreshStatus = async () => {};\nupdateLanguageCopy = () => {};\nrenderQuizResults = () => {};\nlessonAnswers = () => ['hola'];`, context);
+  vm.runInContext(body + `\n globalThis.api = { state, els, setMode, endRealtimeCall, submitQuiz, deleteAllMemory, analyzeVisionInBackground, analyzeCurrentCameraFrame, cameraFrameChanged, resetVisionCapture, queueCallCheckpoint, queueLessonCheckpoint, startRealtimeCall, startLesson, startConversation, capturedCallPayload, renderCallMedia, stopLocalMedia };\nrenderCallMedia = renderChat = appendLogs = showError = () => {};\nrenderProfile = p => { state.profile = p; };\nloadHomeSummary = initOnboarding = refreshStatus = async () => {};\nupdateLanguageCopy = () => {};\nrenderQuizResults = () => {};\nlessonAnswers = () => ['hola'];`, context);
   const api = context.api;
   api.state.profile = { language: 'Spanish', memory_generation: 'epoch-1' };
   api.els.languageSelect.value = 'Spanish';
   elements.set('submit', node());
-  return { ...api, context, bridge: window.fluentAI, timers, elements, window };
+  return { ...api, context, bridge: window.fluentAI, timers, elements, window, bodyClasses };
 }
 function live(h) {
   h.state.mode = 'conversation'; h.state.callActive = true;
@@ -169,6 +171,23 @@ async function run() {
     localized.fill(220, 0, 4 * 24);
     assert.equal(h.cameraFrameChanged(original, localized), true, 'localized object changes trigger analysis');
   }
-  console.log('Renderer session/privacy/camera regressions passed (11 scenarios).');
+  {
+    // Live video drops backdrop blur (GPU re-composition per frame); voice-only and ended calls keep it.
+    const h = harness();
+    const track = { label: 'cam', stop() {} };
+    h.els.video.value = 'on';
+    h.state.localMediaStream = { getVideoTracks: () => [track], getAudioTracks: () => [], getTracks: () => [track] };
+    h.renderCallMedia();
+    assert.equal(h.bodyClasses.has('video-call-live'), true, 'live camera marks the call');
+    h.stopLocalMedia();
+    assert.equal(h.bodyClasses.has('video-call-live'), false, 'stopping media restores blur');
+    h.state.localMediaStream = { getVideoTracks: () => [track], getAudioTracks: () => [], getTracks: () => [track] };
+    h.renderCallMedia();
+    h.els.video.value = 'off';
+    h.state.localMediaStream = { getVideoTracks: () => [], getAudioTracks: () => [], getTracks: () => [] };
+    h.renderCallMedia();
+    assert.equal(h.bodyClasses.has('video-call-live'), false, 'audio-only call keeps blur');
+  }
+  console.log('Renderer session/privacy/camera regressions passed (12 scenarios).');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

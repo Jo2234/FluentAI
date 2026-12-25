@@ -1808,6 +1808,27 @@
     }
 
     header { background: rgba(9,10,15,0.78); }
+
+    /* Live camera frames force every blurred layer to re-composite each frame (~2x GPU).
+       While a video call is live, drop the blur; panes sit over the static page gradient so
+       they look the same, and the overlay on the moving video gets a denser fill instead. */
+    body.video-call-live header,
+    body.video-call-live .pane,
+    body.video-call-live .control-dock,
+    body.video-call-live .section-block,
+    body.video-call-live .question,
+    body.video-call-live .insight-card,
+    body.video-call-live .text-fallback,
+    body.video-call-live .agent-log-panel,
+    body.video-call-live .profile-box,
+    body.video-call-live .vocab-list li,
+    body.video-call-live .result-list li,
+    body.video-call-live .example-list li,
+    body.video-call-live .choice,
+    body.video-call-live .call-center .video-overlay {
+      backdrop-filter: none;
+    }
+    body.video-call-live .call-center .video-overlay { background: rgba(16, 24, 32, 0.84); }
     .brand-mark,
     .header-tab.active,
     button,
@@ -4149,6 +4170,7 @@
       if (!state.localMediaStream) return;
       state.localMediaStream.getTracks().forEach((track) => track.stop());
       state.localMediaStream = null;
+      document.body.classList.remove("video-call-live");
     }
 
     function renderCallMedia() {
@@ -4157,6 +4179,7 @@
       const context = visualContextText();
       const contextLabel = context || "OpenAI will keep checking the live camera while video is on.";
       const hasVideo = state.localMediaStream && state.localMediaStream.getVideoTracks().length > 0;
+      document.body.classList.toggle("video-call-live", Boolean(hasVideo));
       const audioTrack = state.localMediaStream ? state.localMediaStream.getAudioTracks()[0] : null;
       const contextTitle = els.videoContextCard.querySelector("strong");
       if (contextTitle) contextTitle.textContent = wantsVideo ? "OpenAI vision" : "Voice call";
