@@ -41,3 +41,8 @@ The same recording gained explanatory synthetic narration and captions on 2026-0
 ## Live API recording (2026-09-13)
 
 Replaced the portfolio video and screenshot with a continuous real-provider capture: five completed GPT-5.5 Responses calls, generated lesson, specific quiz/tutor feedback, and persistence of 55 XP plus three reviews. Used a disposable A1 profile, with no existing private learner data. Nine explanatory narration cues accompany the 93-second video. Validation passed 133 Python tests and 11 JavaScript renderer scenarios; microphone, camera, and Realtime voice were outside this recording's scope. See [capture provenance](DEMO.md).
+
+## Video-call compositing (2026-12-25)
+
+- Decision: while a live camera track is shown, `body.video-call-live` turns off `backdrop-filter` on panes/header/log panel and the video overlay; the overlay fill goes from 0.68 to 0.84 alpha. Non-video screens keep the blur.
+- Evidence (Electron, synthetic camera, 15 s samples, 2 runs each): GPU process 13.5/13.8% → 6.1/5.9% of a core; renderer 2.7/2.9% → 2.8/2.7%; idle home unchanged (~0%). JS scenario asserts the class toggles on video, stop, and audio-only. 145 Python tests, JS checks, Ruff, and mocked smoke passed.
