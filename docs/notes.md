@@ -65,3 +65,8 @@ The spec's hardcoded dependency list failed on openai 3.76 (`PackageNotFoundErro
 
 - `appendLogs` now appends one text node per line and keeps the newest 500 lines, instead of rewriting the whole log `textContent` on every call. Order, placeholder replacement and autoscroll are unchanged; nothing else reads the log element.
 - Hidden-Electron benchmark running the real function from each `renderer.html`, 1500 calls × 4 lines: per-call cost at 6000 lines 17.2 ms → 0.2 ms; total 13.4 s → 0.47 s; retained text 504K → 42K chars. Renderer test covers order, cap, autoscroll and clearing.
+
+## Memory inspector rendering (2026-12-25)
+
+- Decision: inspector tables slice skills, topic mastery, mistakes, and the review queue to the 10 displayed rows before formatting. Same order and rows; the bridge payload and "Show JSON" stay complete.
+- Evidence (Electron, synthetic states): first render 7 → 6 ms (432 KB state), 21 → 5 ms (8.8 MB, 1,000 mistakes), 54 → 6 ms (21 MB, 3,000 mistakes); re-render 58 → 10 ms at 21 MB. JS scenario checks identical rows, 10 date-format calls instead of 25, and a full JSON view. 145 Python tests, JS checks, Ruff, and mocked smoke passed.
