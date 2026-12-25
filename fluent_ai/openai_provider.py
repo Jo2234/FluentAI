@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import ssl
@@ -47,16 +48,21 @@ class OpenAIProvider:
         self.verbosity = os.getenv("OPENAI_VERBOSITY", "low")
         self.last_error: str | None = None
         self._client = None
+        self._client_error: str | None = None
 
     @property
     def available(self) -> bool:
         return bool(self.api_key) and self._load_client() is not None
 
     def status(self) -> str:
+        # Status is attached to nearly every bridge response. Importing the SDK here would add
+        # ~0.2s CPU and ~36 MB RSS to commands that never call it, so only check it is installed.
         if not self.api_key:
             return "OpenAI required: OPENAI_API_KEY is not set."
-        if self._load_client() is None:
-            return f"OpenAI disabled: {self.last_error}"
+        if self._client is None and self._client_error is None and importlib.util.find_spec("openai") is None:
+            self._client_error = "OpenAI SDK import failed: ModuleNotFoundError"
+        if self._client_error:
+            return f"OpenAI disabled: {self._client_error}"
         return f"OpenAI enabled: model {self.model}."
 
     def realtime_client_secret(
@@ -456,13 +462,13 @@ Phase: {phase}
         try:
             from openai import OpenAI
         except Exception as exc:  # pragma: no cover - depends on local package state.
-            self.last_error = f"OpenAI SDK import failed: {exc.__class__.__name__}"
+            self.last_error = self._client_error = f"OpenAI SDK import failed: {exc.__class__.__name__}"
             return None
 
         try:
             self._client = OpenAI(api_key=self.api_key, timeout=30)
         except Exception as exc:  # pragma: no cover - defensive.
-            self.last_error = f"OpenAI client setup failed: {exc.__class__.__name__}"
+            self.last_error = self._client_error = f"OpenAI client setup failed: {exc.__class__.__name__}"
             return None
         return self._client
 
