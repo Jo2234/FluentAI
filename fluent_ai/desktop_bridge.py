@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import copy
 import hashlib
 import json
@@ -2154,10 +2155,123 @@ def _apply_openai_quiz_grading(
     return graded
 
 
+# Light, local-only commands the desktop shell may route through one long-lived
+# ``serve`` process. Each reads/writes local state under the same cross-process
+# locks as spawn-per-call and never calls a model or the network (provider
+# status only constructs the SDK client). Keep in sync with
+# desktop/electron/bridge_client.js PERSISTENT_COMMANDS.
+SERVE_COMMANDS = frozenset(
+    {
+        "onboarding_status",
+        "status",
+        "home_summary",
+        "session_checkpoints",
+        "memory_inspect",
+        "lesson_checkpoint",
+        "lesson_checkpoint_discard",
+        "call_checkpoint",
+        "call_checkpoint_discard",
+    }
+)
+
+
+def run_command(command: str, payload: Any) -> dict[str, Any]:
+    """Run one command with the same error shape as the spawn-per-call path."""
+    try:
+        return COMMANDS[command]({} if payload is None else payload)
+    except Exception as exc:  # pragma: no cover - defensive bridge boundary.
+        return {"ok": False, "error": f"{exc.__class__.__name__}: {exc}"}
+
+
+def _apply_request_env(env: Any) -> None:
+    if not isinstance(env, dict):
+        return
+    for key, value in env.items():
+        if not isinstance(key, str) or not key:
+            continue
+        if value is None or value == "":
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = str(value)
+
+
+def handle_serve_request(line: str) -> dict[str, Any]:
+    """Execute one serve-mode request line and return its response envelope.
+
+    ``{"id", "result"}`` mirrors what spawn-per-call would print. ``{"id", "error"}``
+    is a protocol refusal; the desktop client then falls back to spawning.
+    """
+    try:
+        request = json.loads(line)
+    except ValueError as exc:
+        return {"id": None, "error": f"Malformed request: {exc.__class__.__name__}"}
+    if not isinstance(request, dict):
+        return {"id": None, "error": "Malformed request: expected an object"}
+    request_id = request.get("id")
+    command = request.get("command")
+    if not isinstance(command, str) or command not in SERVE_COMMANDS:
+        return {"id": request_id, "error": f"Command is not served persistently: {command}"}
+
+    # Per-request env (e.g. a changed or removed OPENAI_API_KEY) and anything a
+    # command writes into os.environ (load_env_file reads .env) never outlive
+    # the request, matching a fresh process per call.
+    saved_env = os.environ.copy()
+    try:
+        _apply_request_env(request.get("env"))
+        # Stray prints must never reach the line protocol.
+        with contextlib.redirect_stdout(sys.stderr):
+            result = run_command(command, request.get("payload"))
+    finally:
+        if os.environ != saved_env:
+            os.environ.clear()
+            os.environ.update(saved_env)
+    return {"id": request_id, "result": result}
+
+
+def serve(stdin: Any = None, stdout: Any = None) -> int:
+    """Serve newline-delimited JSON requests serially until stdin closes."""
+    stdin = stdin if stdin is not None else sys.stdin
+    stdout = stdout if stdout is not None else sys.stdout
+    while True:
+        line = stdin.readline()
+        if not line:
+            return 0
+        if not line.strip():
+            continue
+        response = handle_serve_request(line)
+        try:
+            stdout.write(json.dumps(response, ensure_ascii=True) + "\n")
+            stdout.flush()
+        except (BrokenPipeError, OSError):
+            return 0
+
+
+def _serve_main() -> None:
+    # Keep a private handle on the real stdout for protocol lines, then point
+    # fd 1 and sys.stdout at stderr so stray Python or native writes cannot
+    # corrupt the protocol.
+    protocol = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8", buffering=1)
+    sys.stdout.flush()
+    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+    sys.stdout = sys.stderr
+    if os.environ.get("FLUENTAI_BRIDGE_PREIMPORT_OPENAI") == "1":
+        # A key is configured: pay the SDK import while the window loads,
+        # not inside the first launch request.
+        try:
+            from openai import OpenAI  # noqa: F401
+        except Exception:  # pragma: no cover - status reports import failures.
+            pass
+    raise SystemExit(serve(sys.stdin, protocol))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="JSON bridge for the FluentAI desktop app.")
-    parser.add_argument("command", choices=sorted(COMMANDS))
+    parser.add_argument("command", choices=sorted([*COMMANDS, "serve"]))
     args = parser.parse_args()
+
+    if args.command == "serve":
+        _serve_main()
+        return
 
     try:
         raw_payload = sys.stdin.read().strip()
