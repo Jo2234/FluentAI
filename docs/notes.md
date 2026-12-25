@@ -75,3 +75,8 @@ The spec's hardcoded dependency list failed on openai 3.76 (`PackageNotFoundErro
 
 - Decision: while a live camera track is shown, `body.video-call-live` turns off `backdrop-filter` on panes/header/log panel and the video overlay; the overlay fill goes from 0.68 to 0.84 alpha. Non-video screens keep the blur.
 - Evidence (Electron, synthetic camera, 15 s samples, 2 runs each): GPU process 13.5/13.8% → 6.1/5.9% of a core; renderer 2.7/2.9% → 2.8/2.7%; idle home unchanged (~0%). JS scenario asserts the class toggles on video, stop, and audio-only. 145 Python tests, JS checks, Ruff, and mocked smoke passed.
+
+## Normalization and lesson-bank hot path (2026-12-25)
+
+- Decision: `_normalize_language_state` first runs a content-only check and skips the deep-copying rebuild when it would change nothing. No marker is stored, so loads, replaced language dicts, and mid-command edits still get repaired; legacy `last_video_object` memories always take the full path. Curriculum hot paths use `lesson_topics()` (frozenset for membership) and `lesson_topic()` (one-entry deep copy). `lesson_bank()` still returns a full independent copy.
+- Validation (in-process, mocked provider, best of 7, 432 KB / 2.3 MB states): lesson_start 15.8→2.9 / 26.9→13.4 ms, lesson_submit 28.0→13.3 / 85.8→69.4 ms, conversation_start 8.3→1.4 / 13.7→6.4 ms, conversation_reply 19.9→9.2 / 60.3→48.9 ms, home_summary 14.4→2.6 / 25.3→12.9 ms, status 6.5→1.3 / 11.8→6.3 ms. Full normalizations per command dropped from 7–45 to 0, and whole-bank copies from 8–18 to 0. Spawned bridge time changed by about 2–10 ms on roughly 250 ms. A 20-command sequence over 7 real, malformed, v1, and multi-language states produced byte-identical masked outputs and written files before and after.
