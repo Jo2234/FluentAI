@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import hashlib
+import marshal
 import os
 import shutil
 import tempfile
@@ -132,6 +133,14 @@ def default_state(language: str) -> dict[str, Any]:
     return _default_v2_state(language)
 
 
+# One parsed snapshot per process, keyed by the exact file bytes and default
+# language. A bridge command loads the same unchanged file several times; a hit
+# skips json.loads + migration and returns a fresh marshal copy, never a shared
+# object. Matching bytes (not mtime/inode) means any external write is a miss.
+_parsed_cache: dict[str, tuple[bytes, str, bytes]] = {}
+_parsed_cache_guard = threading.Lock()
+
+
 def load_state(path: Path, language: str | None = None) -> dict[str, Any]:
     with state_lock(path):
         default_language = language or "Spanish"
@@ -139,8 +148,14 @@ def load_state(path: Path, language: str | None = None) -> dict[str, Any]:
             state = default_state(default_language)
             _write_state(path, state)
             return state
+        raw = path.read_bytes()
+        key = str(Path(path).resolve())
+        with _parsed_cache_guard:
+            cached = _parsed_cache.get(key)
+        if cached is not None and cached[0] == raw and cached[1] == default_language:
+            return marshal.loads(cached[2])
         try:
-            state = json.loads(path.read_text(encoding="utf-8"))
+            state = json.loads(raw.decode("utf-8"))
         except json.JSONDecodeError:
             return _recover_corrupt_state(path, default_language)
         if not isinstance(state, dict):
@@ -149,7 +164,19 @@ def load_state(path: Path, language: str | None = None) -> dict[str, Any]:
         state = migrate_state(state, default_language)
         if needs_identity:
             _write_state(path, state)
+        else:
+            _remember_parsed(key, raw, default_language, state)
         return state
+
+
+def _remember_parsed(key: str, raw: bytes, language: str, state: dict[str, Any]) -> None:
+    try:
+        snapshot = marshal.dumps(state)
+    except ValueError:  # Non-JSON value from a migration: just skip caching.
+        return
+    with _parsed_cache_guard:
+        _parsed_cache.clear()  # Bound memory to the most recent state file.
+        _parsed_cache[key] = (raw, language, snapshot)
 
 
 def _recover_corrupt_state(path: Path, language: str) -> dict[str, Any]:
@@ -446,7 +473,8 @@ def _write_state(path: Path, state: dict[str, Any]) -> None:
     _normalize_event_counter(state)
     _cap_events(state)
     persisted = {key: value for key, value in state.items() if not key.startswith("_")}
-    atomic_write(path, (json.dumps(persisted, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    # Compact output keeps the C encoder (indent forces the pure-Python one).
+    atomic_write(path, (json.dumps(persisted, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
 
 
 def reset_language_state(state: dict[str, Any], language: str) -> dict[str, Any]:
