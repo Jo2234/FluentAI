@@ -3,6 +3,7 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { redactSecrets } = require("./security");
+const { PersistentBridge, persistentBridgeEnabled } = require("./bridge_client");
 
 const projectRoot = process.env.FLUENTAI_PROJECT_ROOT || path.resolve(__dirname, "..", "..");
 const pythonExecutable = resolvePythonExecutable();
@@ -252,7 +253,38 @@ if (process.env.FLUENTAI_FAKE_MEDIA === "1") {
   app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 }
 
+const persistentBridge = new PersistentBridge({
+  enabled: persistentBridgeEnabled(),
+  spawnServer() {
+    const bridge = resolveBridgeCommand("serve");
+    // The key is sent per request so a saved, changed, or removed key applies
+    // immediately; it is not baked into the long-lived process environment.
+    const env = { ...bridge.env };
+    delete env.OPENAI_API_KEY;
+    if (resolvedOpenAIKeyForChild()) {
+      env.FLUENTAI_BRIDGE_PREIMPORT_OPENAI = "1";
+    }
+    return spawn(bridge.command, bridge.args, { cwd: bridge.cwd, env });
+  },
+  log: (message) => console.log(redactSecrets(message))
+});
+
 function runBridge(command, payload = {}, options = {}) {
+  if (!options.openAIKey && persistentBridge.handles(command)) {
+    const statePath = resolveStatePath();
+    const env = { OPENAI_API_KEY: resolvedOpenAIKeyForChild() || null };
+    return persistentBridge
+      .request(command, withStatePath(payload, statePath), env)
+      .then((result) => redactSecrets(result))
+      .catch((error) => {
+        console.log(redactSecrets(`[Bridge] ${command} falling back to spawn-per-call: ${error.message}`));
+        return runBridgeSpawn(command, payload, options);
+      });
+  }
+  return runBridgeSpawn(command, payload, options);
+}
+
+function runBridgeSpawn(command, payload = {}, options = {}) {
   return new Promise((resolve) => {
     const bridge = resolveBridgeCommand(command, options);
     const child = spawn(bridge.command, bridge.args, {
@@ -330,6 +362,8 @@ function createWindow() {
 
 app.whenReady().then(() => {
   migratePackagedStateIfNeeded();
+  // Warm the persistent bridge while the window loads; launch reads use it.
+  persistentBridge.start();
   createWindow();
 
   app.on("activate", () => {
@@ -337,6 +371,10 @@ app.whenReady().then(() => {
       createWindow();
     }
   });
+});
+
+app.on("will-quit", () => {
+  persistentBridge.stop();
 });
 
 app.on("window-all-closed", () => {

@@ -2,7 +2,7 @@
 
 ## Current package
 
-Electron Builder packages `desktop/electron/**` and the PyInstaller bridge from `dist-py/fluentai-bridge/` using `electron-builder.yml`. Packaged Electron runs `Contents/Resources/bridge/fluentai-bridge/fluentai-bridge`; development runs `python -m fluent_ai.desktop_bridge` from the checkout.
+Electron Builder packages `desktop/electron/**` and the PyInstaller bridge from `dist-py/fluentai-bridge/` using `electron-builder.yml`. Packaged Electron runs `Contents/Resources/bridge/fluentai-bridge/fluentai-bridge`; development runs `python -m fluent_ai.desktop_bridge` from the checkout. Either form also runs as one persistent `serve` child for light local commands ([process model](GAP_AND_DESIGN.md#runtime)); `scripts/build_bridge.sh` smoke-tests per-request key apply and restore in the frozen binary.
 
 This keeps one Python learning engine across CLI, browser, and desktop while removing a checkout/Python-install dependency from the packaged runtime. A bundled Python distribution remains an alternative if PyInstaller becomes unsuitable; rewriting the bridge in Node would duplicate the learning engine and is not the current design. The Tk launcher is retired.
 
