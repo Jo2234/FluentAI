@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import uuid
 from functools import wraps
 from datetime import datetime, timedelta, timezone
@@ -2097,6 +2098,21 @@ COMMANDS = {
 }
 
 
+def _answer_key_form(value: Any) -> str:
+    """Case/spacing/punctuation-insensitive but accent-sensitive, so 'esta' still differs from 'está'."""
+    text = unicodedata.normalize("NFC", str(value or "")).casefold()
+    text = "".join(char for char in text if not unicodedata.category(char).startswith("P"))
+    return " ".join(text.split())
+
+
+def _matches_answer_key(question: dict[str, Any], answer: str) -> bool:
+    actual = _answer_key_form(answer)
+    if not actual:
+        return False
+    accepted = question.get("acceptable_answers") or [question.get("answer")]
+    return any(actual == _answer_key_form(value) for value in accepted if value)
+
+
 def _apply_openai_quiz_grading(
     provider: OpenAIProvider,
     state: dict[str, Any],
@@ -2116,7 +2132,10 @@ def _apply_openai_quiz_grading(
             "answer": answers[index],
         }
         for index, question in enumerate(quiz)
-        if question.get("type") != "multiple_choice" and index < len(graded)
+        if question.get("type") != "multiple_choice"
+        and index < len(graded)
+        # An answer identical to the key (accents included) is already settled locally.
+        and not (graded[index].correct and _matches_answer_key(question, answers[index]))
     ]
     if not items:
         return graded

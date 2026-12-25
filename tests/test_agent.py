@@ -984,6 +984,37 @@ class AgentTests(unittest.TestCase):
             self.assertIn("past-tense", result["results"][1]["feedback"])
             self.assertEqual(result["results"][2]["error_category"], "wrong_tense")
 
+    def test_desktop_bridge_skips_model_grading_for_exact_answer_key_matches(self):
+        lesson = {"language": "Spanish", "level": "A1", "topic": "past tense", "focus_skill": "conjugations",
+                  "difficulty": "steady", "minutes": 10, "reason": "Review."}
+        quiz = [
+            {"type": "multiple_choice", "skill": "vocabulary", "topic": "past tense",
+             "prompt": "What does mercado mean?", "answer": "market", "choices": ["market", "friend", "house"]},
+            {"type": "fill_blank", "skill": "conjugations", "topic": "past tense",
+             "prompt": "Fill in the blank: Ayer ___ al mercado.", "answer": "fui", "acceptable_answers": ["fui"]},
+            {"type": "fill_blank", "skill": "grammar", "topic": "past tense",
+             "prompt": "Fill in the blank: El mercado ___ cerca.", "answer": "está", "acceptable_answers": ["está"]},
+            {"type": "open_ended", "skill": "conjugations", "topic": "past tense",
+             "prompt": "Write one past-tense sentence.", "answer": "Ayer fui al mercado.", "keywords": ["ayer", "fui"]},
+        ]
+        cases = [
+            # Case/punctuation-only differences are settled locally; a missing accent still gets model feedback.
+            (["market", " Fui! ", "esta", "Yo voy al mercado"], 1, [2, 3]),
+            (["market", "fui", "está", "Ayer fui al mercado."], 0, []),
+        ]
+        for answers, expected_calls, expected_indexes in cases:
+            OpenAIGradingProvider.calls = 0
+            OpenAIGradingProvider.seen_items = []
+            with self.subTest(answers=answers), TemporaryDirectory() as tmpdir, \
+                    patch("fluent_ai.desktop_bridge.OpenAIProvider", OpenAIGradingProvider):
+                result = lesson_submit({"state_path": str(Path(tmpdir) / "progress.json"), "language": "Spanish",
+                                        "lesson": lesson, "quiz": quiz, "answers": answers})
+                self.assertTrue(result["ok"])
+                self.assertEqual(OpenAIGradingProvider.calls, expected_calls)
+                self.assertEqual([item["index"] for item in OpenAIGradingProvider.seen_items], expected_indexes)
+                self.assertTrue(result["results"][1]["correct"])
+                self.assertIsNone(result["results"][1]["error_category"])
+
     def test_desktop_bridge_partial_openai_grading_falls_back_per_item(self):
         PartialOpenAIGradingProvider.calls = 0
         with TemporaryDirectory() as tmpdir, patch("fluent_ai.desktop_bridge.OpenAIProvider", PartialOpenAIGradingProvider):

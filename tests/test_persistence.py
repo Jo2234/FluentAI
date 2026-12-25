@@ -60,7 +60,10 @@ class PersistenceTests(unittest.TestCase):
         lesson = generate_lesson(self.state)
         lesson.update(session_id=session_id, memory_generation=self.state['memory_generation'])
         quiz = generate_quiz(self.state, lesson)
-        return {**self.payload, 'lesson': lesson, 'quiz': quiz, 'answers': [q['answer'] for q in quiz]}
+        # Paraphrase open answers: still correct locally, but not answer-key matches, so the
+        # model grader (the hook these race tests rely on) is still called.
+        answers = [q['answer'] + ' hoy' if q['type'] == 'open_ended' else q['answer'] for q in quiz]
+        return {**self.payload, 'lesson': lesson, 'quiz': quiz, 'answers': answers}
 
     def test_independent_processes_preserve_same_and_other_language_updates(self):
         ctx = multiprocessing.get_context('spawn')
