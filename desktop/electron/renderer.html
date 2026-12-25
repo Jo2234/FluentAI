@@ -4123,8 +4123,9 @@
           state.latestRealtimeTutorText = "";
           state.realtimeTopic = null;
           state.realtimeIdentity = null;
-          // Backend also removes the matching checkpoint during a successful commit.
-          if (window.fluentAI.discardCallCheckpoint) {
+          // A committed call (it has a summary) already had its checkpoint removed by the
+          // backend, including on replay. Only a call with no scored turns still needs it.
+          if (!result.post_call_summary && window.fluentAI.discardCallCheckpoint) {
             await window.fluentAI.discardCallCheckpoint(payload).catch(() => undefined);
           }
           if (generation !== state.uiGeneration) return false;
