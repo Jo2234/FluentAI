@@ -41,3 +41,8 @@ The same recording gained explanatory synthetic narration and captions on 2026-0
 ## Live API recording (2026-09-13)
 
 Replaced the portfolio video and screenshot with a continuous real-provider capture: five completed GPT-5.5 Responses calls, generated lesson, specific quiz/tutor feedback, and persistence of 55 XP plus three reviews. Used a disposable A1 profile, with no existing private learner data. Nine explanatory narration cues accompany the 93-second video. Validation passed 133 Python tests and 11 JavaScript renderer scenarios; microphone, camera, and Realtime voice were outside this recording's scope. See [capture provenance](DEMO.md).
+
+## Incremental agent logs (2026-12-25)
+
+- `appendLogs` now appends one text node per line and keeps the newest 500 lines, instead of rewriting the whole log `textContent` on every call. Order, placeholder replacement and autoscroll are unchanged; nothing else reads the log element.
+- Hidden-Electron benchmark running the real function from each `renderer.html`, 1500 calls × 4 lines: per-call cost at 6000 lines 17.2 ms → 0.2 ms; total 13.4 s → 0.47 s; retained text 504K → 42K chars. Renderer test covers order, cap, autoscroll and clearing.

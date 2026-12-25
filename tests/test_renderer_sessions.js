@@ -169,6 +169,23 @@ async function run() {
     localized.fill(220, 0, 4 * 24);
     assert.equal(h.cameraFrameChanged(original, localized), true, 'localized object changes trigger analysis');
   }
-  console.log('Renderer session/privacy/camera regressions passed (11 scenarios).');
+  {
+    // appendLogs runs against a minimal text-node DOM: incremental, ordered, capped, autoscrolled.
+    const source = script.match(/    const AGENT_LOG_PLACEHOLDER[\s\S]*?\n    function appendLogs[\s\S]*?\n    }\n/)[0];
+    const box = { childNodes: [], scrollTop: 0, scrollHeight: 0, get firstChild() { return this.childNodes[0] || null; },
+      get textContent() { return this.childNodes.map(n => n.nodeValue).join(''); },
+      append(n) { for (const c of n.children || [n]) { c.remove = () => this.childNodes.splice(this.childNodes.indexOf(c), 1); this.childNodes.push(c); } this.scrollHeight = this.childNodes.length * 10; } };
+    box.append({ nodeValue: 'Agent logs will appear here.' });
+    const ctx = vm.createContext({ els: { agentLogs: box }, document: { createTextNode: nodeValue => ({ nodeValue }), createDocumentFragment: () => ({ children: [], append(n) { this.children.push(n); } }) } });
+    vm.runInContext(source + '\nglobalThis.appendLogs = appendLogs;', ctx);
+    ctx.appendLogs(['one', 'two']); ctx.appendLogs([]); ctx.appendLogs(['three']);
+    assert.equal(box.textContent, 'one\ntwo\nthree', 'placeholder is replaced and order is kept');
+    assert.equal(box.scrollTop, box.scrollHeight, 'log box autoscrolls');
+    for (let i = 0; i < 300; i++) ctx.appendLogs([`a${i}`, `b${i}`]);
+    const lines = box.textContent.split('\n');
+    assert.equal(lines.length, 500, 'retained lines are capped'); assert.equal(lines[0], 'a50'); assert.equal(lines[499], 'b299');
+    box.childNodes = []; ctx.appendLogs(['fresh']); assert.equal(box.textContent, 'fresh', 'cleared log starts without a blank line');
+  }
+  console.log('Renderer session/privacy/camera regressions passed (12 scenarios).');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
