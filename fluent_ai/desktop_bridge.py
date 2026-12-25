@@ -68,6 +68,7 @@ DEFAULT_PROGRESS_PATH = Path("data/progress.json")
 MODEL_FAILURE_MESSAGE = "The tutor model timed out or failed. Your progress is safe — try again."
 CHECKPOINT_MAX_AGE = timedelta(hours=24)
 TTS_CACHE_LIMIT = 50
+NON_RETRYABLE_MODEL_ERRORS = ("AuthenticationError", "PermissionDeniedError", "RateLimitError")
 SUPPORTED_LANGUAGES = {
     "hindi": "Hindi",
     "spanish": "Spanish",
@@ -1166,12 +1167,16 @@ def _safe_tutor_reply(
     phase: str,
     fallback: str,
 ) -> tuple[str | None, bool]:
+    provider.last_error = None
     first = _tutor_reply(provider, payload, topic, state, transcript, phase, fallback)
     if first:
         return first, False
-    second = _tutor_reply(provider, payload, topic, state, transcript, phase, fallback)
-    if second:
-        return second, False
+    # Auth errors won't change on retry and the SDK already backs off on rate limits,
+    # so a second identical request would only double the learner's wait.
+    if not str(provider.last_error or "").startswith(NON_RETRYABLE_MODEL_ERRORS):
+        second = _tutor_reply(provider, payload, topic, state, transcript, phase, fallback)
+        if second:
+            return second, False
     cleaned = " ".join(str(fallback or "").strip().split())
     if cleaned:
         return cleaned[:500], True
