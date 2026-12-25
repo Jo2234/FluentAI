@@ -17,7 +17,7 @@ function harness() {
   const window = { listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, close() {}, fluentAI: {}, setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }, setInterval() {}, clearInterval() {}, prompt() { return 'DELETE ALL MEMORY'; } };
   const context = vm.createContext({ window, document, crypto: { randomUUID }, console, Date, setTimeout, clearTimeout, Uint8ClampedArray, navigator: {} });
   const body = script.slice(0, script.lastIndexOf('    updateVideoPreview();\n    syncAgentLogPanel();'));
-  vm.runInContext(body + `\n globalThis.api = { state, els, setMode, endRealtimeCall, submitQuiz, deleteAllMemory, analyzeVisionInBackground, analyzeCurrentCameraFrame, cameraFrameChanged, resetVisionCapture, queueCallCheckpoint, queueLessonCheckpoint, startRealtimeCall, startLesson, startConversation, capturedCallPayload };\nrenderCallMedia = renderChat = appendLogs = showError = () => {};\nrenderProfile = p => { state.profile = p; };\nloadHomeSummary = initOnboarding = refreshStatus = async () => {};\nupdateLanguageCopy = () => {};\nrenderQuizResults = () => {};\nlessonAnswers = () => ['hola'];`, context);
+  vm.runInContext(body + `\n globalThis.api = { state, els, setMode, endRealtimeCall, submitQuiz, deleteAllMemory, analyzeVisionInBackground, analyzeCurrentCameraFrame, cameraFrameChanged, resetVisionCapture, queueCallCheckpoint, queueLessonCheckpoint, startRealtimeCall, startLesson, startConversation, capturedCallPayload, renderMemoryInspector };\nrenderCallMedia = renderChat = appendLogs = showError = () => {};\nrenderProfile = p => { state.profile = p; };\nloadHomeSummary = initOnboarding = refreshStatus = async () => {};\nupdateLanguageCopy = () => {};\nrenderQuizResults = () => {};\nlessonAnswers = () => ['hola'];`, context);
   const api = context.api;
   api.state.profile = { language: 'Spanish', memory_generation: 'epoch-1' };
   api.els.languageSelect.value = 'Spanish';
@@ -169,6 +169,34 @@ async function run() {
     localized.fill(220, 0, 4 * 24);
     assert.equal(h.cameraFrameChanged(original, localized), true, 'localized object changes trigger analysis');
   }
-  console.log('Renderer session/privacy/camera regressions passed (11 scenarios).');
+  {
+    // Memory tables format only the 10 displayed rows, in payload order; JSON view keeps everything.
+    const h = harness();
+    const el = tag => { const n = { tag, children: [], textContent: '', className: '', classList: { toggle() {} }, append(...c) { n.children.push(...c); } }; return n; };
+    h.context.document.createElement = el;
+    h.context.document.createTextNode = value => ({ textContent: value });
+    let shown = [];
+    h.els.memoryInspectorContent.replaceChildren = (...sections) => { shown = sections; };
+    vm.runInContext('globalThis.fmtCalls = 0; const realFormatDueDate = formatDueDate; formatDueDate = v => { globalThis.fmtCalls++; return realFormatDueDate(v); };', h.context);
+    const due = i => new Date(Date.UTC(2026, 0, 1 + i, 12)).toISOString();
+    const memory = {
+      review_queue: Array.from({ length: 25 }, (_, i) => ({ target: `word${i}`, skill: 'vocabulary', due_at: due(i) })),
+      mistakes: Array.from({ length: 25 }, (_, i) => ({ incorrect_form: `bad${i}`, corrected_form: `good${i}`, topic: 'food' })),
+      skills: Array.from({ length: 12 }, (_, i) => ({ name: `skill${i}`, score: 0.5 })),
+    };
+    h.renderMemoryInspector(memory);
+    const rows = title => {
+      const section = shown.find(s => s.children[0] && s.children[0].textContent === title);
+      const tbody = section.children[1].children[1];
+      return tbody.children.map(tr => tr.children.map(td => td.textContent));
+    };
+    const fmt = v => new Date(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    assert.deepEqual(rows('Review queue'), memory.review_queue.slice(0, 10).map(i => [i.target, i.skill, fmt(i.due_at)]));
+    assert.deepEqual(rows('Mistakes'), memory.mistakes.slice(0, 10).map(i => [i.incorrect_form, i.corrected_form, i.topic]));
+    assert.deepEqual(rows('Skills').map(r => r[0]), memory.skills.slice(0, 10).map(i => i.name));
+    assert.equal(h.context.fmtCalls, 10, 'only displayed due dates are formatted');
+    assert.equal(JSON.parse(h.els.memoryJson.textContent).review_queue.length, 25, 'Show JSON keeps the full payload');
+  }
+  console.log('Renderer session/privacy/camera regressions passed (12 scenarios).');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

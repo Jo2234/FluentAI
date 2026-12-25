@@ -41,3 +41,8 @@ The same recording gained explanatory synthetic narration and captions on 2026-0
 ## Live API recording (2026-09-13)
 
 Replaced the portfolio video and screenshot with a continuous real-provider capture: five completed GPT-5.5 Responses calls, generated lesson, specific quiz/tutor feedback, and persistence of 55 XP plus three reviews. Used a disposable A1 profile, with no existing private learner data. Nine explanatory narration cues accompany the 93-second video. Validation passed 133 Python tests and 11 JavaScript renderer scenarios; microphone, camera, and Realtime voice were outside this recording's scope. See [capture provenance](DEMO.md).
+
+## Memory inspector rendering (2026-12-25)
+
+- Decision: inspector tables slice skills, topic mastery, mistakes, and the review queue to the 10 displayed rows before formatting. Same order and rows; the bridge payload and "Show JSON" stay complete.
+- Evidence (Electron, synthetic states): first render 7 → 6 ms (432 KB state), 21 → 5 ms (8.8 MB, 1,000 mistakes), 54 → 6 ms (21 MB, 3,000 mistakes); re-render 58 → 10 ms at 21 MB. JS scenario checks identical rows, 10 date-format calls instead of 25, and a full JSON view. 145 Python tests, JS checks, Ruff, and mocked smoke passed.
