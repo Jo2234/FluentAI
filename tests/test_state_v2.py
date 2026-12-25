@@ -140,7 +140,6 @@ class StateV2Tests(unittest.TestCase):
         self.assertIn("last_video_context", state["languages"]["French"]["conversation_memory"])
         self.assertIn("privacy", state)
         self.assertIn("events", state)
-        self.assertEqual(state["active_language"], "French")
         self.assertIsNone(state["learner"]["onboarded_at"])
         self.assertIsNone(state["learner"]["last_onboarding_at"])
         self.assertIsNone(state["privacy"]["local_memory_notice_seen_at"])

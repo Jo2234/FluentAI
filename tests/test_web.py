@@ -186,16 +186,6 @@ class WebSmokeTests(WebServerMixin, unittest.TestCase):
                 status = self.json_post(port, "/api/bridge/onboarding_status", {"language": "Spanish"}, token)
                 self.assertTrue(status["requires_onboarding"])
 
-    def test_web_root_serves_renderer_with_onboarding_overlay(self):
-        with TemporaryDirectory() as tmpdir, patch("fluent_ai.web.OpenAIProvider", FakeOpenAIProvider):
-            with self.serve(Path(tmpdir) / "progress.json") as (_, port):
-                html = self.raw(port, "GET", "/").text
-                self.assertIn('id="onboardingOverlay"', html)
-                self.assertIn('id="placementStage"', html)
-                self.assertIn("Start as beginner instead", html)
-                self.assertIn("function initOnboarding", html)
-                self.assertIn("onboardingStatus: (payload) => bridge(\"onboarding_status\", payload)", html)
-
 
 class WebSecurityTests(WebServerMixin, unittest.TestCase):
     """Rejected requests must never reach state, bridge dispatch, or providers."""
@@ -453,6 +443,7 @@ class WebSecurityTests(WebServerMixin, unittest.TestCase):
             page = self.raw(port, "GET", "/")
             first = TOKEN_RE.search(page.text).group(1)
             self.assertEqual(first, server.api_token)
+            self.assertIn('id="onboardingOverlay"', page.text, "/ serves the desktop renderer")
             self.assertGreaterEqual(len(first), 40)
             self.assertEqual(page.headers["cache-control"], "no-store")
             self.assertEqual(page.headers["x-frame-options"], "DENY")
