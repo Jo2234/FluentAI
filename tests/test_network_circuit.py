@@ -1,3 +1,4 @@
+import importlib
 import json
 import unittest
 from pathlib import Path
@@ -5,12 +6,17 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import httpx
 import openai
 
 from fluent_ai import openai_provider
 from fluent_ai.desktop_bridge import conversation_reply
 from fluent_ai.openai_provider import OpenAIProvider
+
+# The SDK's HTTP client is httpx in openai 1.x and httpx2 in 3.x; use whichever it ships.
+try:
+    httpx = importlib.import_module("httpx2")
+except ImportError:
+    httpx = importlib.import_module("httpx")
 
 REQUEST = httpx.Request("POST", "https://api.openai.test/v1/responses")
 GRADE = json.dumps(
