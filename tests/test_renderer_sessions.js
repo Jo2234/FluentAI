@@ -116,6 +116,17 @@ async function run() {
     h.resetVisionCapture(); await h.analyzeVisionInBackground('loop'); assert.equal(analyses, 5, 'new camera resets cache');
   }
   {
+    const h = harness(); let encodes = 0; let analyses = 0;
+    const sample = new Uint8ClampedArray(32 * 24 * 4).fill(100);
+    h.context.makeFrame = () => ({ sample, get image() { encodes++; return 'mock-jpeg'; } });
+    vm.runInContext('captureCameraFrame = async () => makeFrame();', h.context);
+    h.state.localMediaStream = { getVideoTracks: () => [{}] };
+    h.bridge.analyzeCameraFrame = async () => { analyses++; return { ok: true, summary: 'apple' }; };
+    await h.analyzeVisionInBackground('connected');
+    for (let i = 0; i < 5; i++) await h.analyzeVisionInBackground('loop');
+    assert.equal(analyses, 1); assert.equal(encodes, 1, 'unchanged loop frames are never JPEG-encoded');
+  }
+  {
     const h = harness(); const old = deferred(); const latest = deferred(); let calls = 0;
     h.context.frame = { image: 'mock', sample: new Uint8ClampedArray(8) };
     vm.runInContext('captureCameraFrame = async () => frame;', h.context);
@@ -169,6 +180,6 @@ async function run() {
     localized.fill(220, 0, 4 * 24);
     assert.equal(h.cameraFrameChanged(original, localized), true, 'localized object changes trigger analysis');
   }
-  console.log('Renderer session/privacy/camera regressions passed (11 scenarios).');
+  console.log('Renderer session/privacy/camera regressions passed (12 scenarios).');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
