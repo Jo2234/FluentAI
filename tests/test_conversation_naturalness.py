@@ -45,6 +45,26 @@ class NaturalConversationTests(unittest.TestCase):
         self.assertIn("short check-in", instructions)
         self.assertIn("english", instructions)
 
+    def test_text_tutor_prompt_omits_voice_only_turn_rules(self):
+        captured = []
+
+        class Client:
+            class responses:
+                @staticmethod
+                def create(**kwargs):
+                    captured.append(kwargs["input"])
+                    return type("R", (), {"output_text": "¿Qué comida te gusta?"})()
+
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "sk-test"}, clear=False):
+            provider = OpenAIProvider()
+        provider._client = Client()
+        topic = {"topic": "likes and food", "complexity": "beginner", "visual": {}}
+        provider.conversation_tutor_reply(topic, default_state("Spanish"), [], "opening", "Hola")
+        prompt = captured[0]
+        self.assertNotIn("2.5 seconds", prompt)
+        self.assertNotIn("silent for several seconds", prompt)
+        self.assertIn("After two failed attempts or repeated confusion", prompt)
+
     def test_english_help_covers_common_confusion_phrases(self):
         state = default_state("Spanish")
         topic = {
