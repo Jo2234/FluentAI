@@ -32,3 +32,9 @@ Conversation Mode:
 - Keep Conversation Mode and Lesson Mode API-key-first for real app usage; use mocked OpenAI providers in tests rather than deterministic user-facing fallbacks.
 - Make agent decisions visible in console logs so judges can see memory loading, topic choice, video-context handling, feedback, and adaptation.
 - Add tests or smoke checks for behavior that changes learner state.
+
+## Fast Tool Calls
+- Set up a fresh worktree with `uv venv .venv && uv pip install -e '.[dev]'` (about 0.5s with a warm cache); `python -m pip install -e '.[dev]'` in a new venv took about 24s.
+- While iterating, run only the affected module, e.g. `python -m unittest tests.test_state_v2 -q` (most modules take 0.1-0.4s). `tests.test_web` is the slow module; run it when web, bridge, or renderer serving changes.
+- Before pushing, run `npm run check` once: it runs the same steps as CI (Ruff, JS checks, Python tests, smoke demo) in about 11s. It needs no `node_modules`.
+- After pushing, check CI once. Don't wait on CI with `sleep` loops or `gh run watch`: those took 22s per call and about 12 minutes in total in past sessions, longer than running the local checks.
