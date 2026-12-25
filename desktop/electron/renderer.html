@@ -3067,7 +3067,6 @@
       }
       if (!result || !result.ok) {
         if (result && result.error) showError(result.error);
-        await refreshStatus(true);
         await loadHomeSummary();
         setMode("home");
         return;
@@ -3081,7 +3080,6 @@
       if (result.profile && result.profile.language) {
         renderProfile(result.profile);
       }
-      await refreshStatus(true);
       await loadHomeSummary();
       setMode("home");
     }
@@ -3303,7 +3301,7 @@
       state.onboarding.open = false;
       if (result && result.profile) renderProfile(result.profile);
       if (result && result.logs) appendLogs(result.logs);
-      refreshStatus(true).then(loadHomeSummary).then(() => setMode("home"));
+      loadHomeSummary().then(() => setMode("home"));
       if (state.onboarding.previousFocus && state.onboarding.previousFocus.focus) {
         state.onboarding.previousFocus.focus();
       }
@@ -5398,7 +5396,6 @@
       updateLanguageCopy();
       renderChat();
       setBusy(false, `Switched to ${currentLanguage()}.`);
-      await refreshStatus(true);
       await loadHomeSummary();
       setMode("home");
     });

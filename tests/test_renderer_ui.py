@@ -210,6 +210,8 @@ class RendererUITests(unittest.TestCase):
         self.assertIn("Validate & Save", self.html)
         self.assertIn('await loadHomeSummary();\n      setMode("home");', self.html)
         self.assertNotIn("refreshStatus(true).then(ensureLessonStarted)", self.html)
+        # home_summary already returns profile, recovery, and status logs: one bridge spawn, not two.
+        self.assertNotIn("refreshStatus(true)", self.html)
         self.assertIn('const expected = `RESET ${currentLanguage()}`;', self.html)
         self.assertIn('Type DELETE ALL MEMORY to delete all memory.', self.html)
 
