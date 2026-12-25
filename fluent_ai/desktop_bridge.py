@@ -758,7 +758,9 @@ def conversation_reply(payload: dict[str, Any]) -> dict[str, Any]:
             f"[Fluency Evaluator Agent] Scored turn {turn_number}: {score:.2f}.",
             f"[Speaking Tutor Agent] Next prompt adapts to {topic['complexity']} complexity.",
             f"[Memory Agent] Saved conversation progress. Next goal: {memory['next_speaking_goal']}",
-        ] + (["[Conversation Orchestrator] Used recovery prompt after empty model response."] if recovery_used else []),
+        ]
+        + _network_logs(provider)
+        + (["[Conversation Orchestrator] Used recovery prompt after empty model response."] if recovery_used else []),
     }
 
 
@@ -2056,8 +2058,13 @@ def _openai_required(state: dict[str, Any], provider: OpenAIProvider, message: s
         "ok": False,
         "error": message,
         "profile": profile_for(state, provider),
-        "logs": [f"[OpenAI Model Agent] {provider.status()}", f"[Orchestrator] {message}"],
+        "logs": [f"[OpenAI Model Agent] {provider.status()}"] + _network_logs(provider) + [f"[Orchestrator] {message}"],
     }
+
+
+def _network_logs(provider: Any) -> list[str]:
+    logs = getattr(provider, "network_logs", None)
+    return [str(line) for line in logs] if isinstance(logs, list) else []
 
 
 def _bounded_int(value: Any, low: int, high: int, default: int) -> int:
