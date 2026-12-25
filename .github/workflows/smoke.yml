@@ -14,17 +14,21 @@ jobs:
         python-version: ['3.10', '3.11', '3.12']
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
       # uv resolves and installs the same '.[dev]' extras as pip, several times
-      # faster, and caches downloaded wheels between runs.
+      # faster, and caches downloaded wheels between runs. It also provides
+      # CPython: 3.10 is no longer in the runner image's tool cache, so
+      # setup-python spent ~5s downloading it on every run.
       - uses: astral-sh/setup-uv@v10.4.2
         with:
+          python-version: ${{ matrix.python-version }}
+          activate-environment: true
           enable-cache: true
+          cache-python: true
           cache-dependency-glob: pyproject.toml
       - name: Install package
-        run: uv pip install --system -e '.[dev]'
+        run: |
+          uv pip install -e '.[dev]'
+          python --version
       - name: Ruff safety lint
         run: ruff check .
       - name: Unit tests
