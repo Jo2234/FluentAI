@@ -546,11 +546,13 @@ class NetworkCircuitOpen(Exception):
 
 
 def _openai_timeout() -> Any:
+    # openai re-exports its HTTP client's Timeout (httpx in 1.x, httpx2 in 3.x), so use that
+    # rather than importing either client directly. Imported lazily like the SDK itself.
     try:
-        import httpx  # Installed with the openai SDK; imported lazily like the SDK itself.
+        from openai import Timeout
     except Exception:  # pragma: no cover - depends on local package state.
         return OPENAI_READ_TIMEOUT_S
-    return httpx.Timeout(OPENAI_READ_TIMEOUT_S, connect=OPENAI_CONNECT_TIMEOUT_S)
+    return Timeout(OPENAI_READ_TIMEOUT_S, connect=OPENAI_CONNECT_TIMEOUT_S)
 
 
 def _network_error_kind(exc: Exception) -> str | None:
