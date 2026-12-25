@@ -1950,7 +1950,8 @@ def _tts_cache_dir(path: Path) -> Path:
 
 def _tts_cache_path(cache_dir: Path, language: str, phrase: str, voice: str) -> Path:
     key = json.dumps(
-        {"language": language, "phrase": phrase, "voice": voice},
+        # v2: input is the bare phrase (v1 clips also spoke a "<Language> phrase:" label).
+        {"language": language, "phrase": phrase, "voice": voice, "v": 2},
         sort_keys=True,
         ensure_ascii=True,
         separators=(",", ":"),
