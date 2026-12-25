@@ -850,6 +850,7 @@ def conversation_end(payload: dict[str, Any]) -> dict[str, Any]:
 
 def home_summary(payload: dict[str, Any]) -> dict[str, Any]:
     state = _load(payload)
+    provider = OpenAIProvider()
     language = active_language(state)
     data = language_state(state, language)
     due_reviews = due_review_items(state)
@@ -863,14 +864,18 @@ def home_summary(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "ok": True,
         "recovered": _was_recovered(state),
-        "profile": profile_for(state),
+        "profile": profile_for(state, provider),
         "today": today,
         "review_preview": _review_preview(state, due_reviews, due_mistakes),
         "recent_progress": _recent_progress(state),
         "speaking_confidence": _speaking_confidence_summary(state),
         "memory_counts": counts,
         "session_checkpoints": session_checkpoints(payload).get("checkpoints", {}),
-        "logs": _recovery_logs(state) + [log],
+        "logs": _recovery_logs(state) + [
+            "[Memory Agent] Loaded local learner profile.",
+            f"[OpenAI Model Agent] {provider.status()}",
+            log,
+        ],
     }
 
 
