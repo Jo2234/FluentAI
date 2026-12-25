@@ -67,6 +67,9 @@ class NaturalConversationTests(unittest.TestCase):
 
         self.assertEqual(config["silence_duration_ms"], 1400)
         self.assertEqual(config["idle_timeout_ms"], 11000)
+        with patch.dict("os.environ", {"OPENAI_REALTIME_IDLE_PROMPT_MS": "3500"}):
+            # The Realtime API rejects idle_timeout_ms below 5000, which would fail session creation.
+            self.assertEqual(_realtime_turn_detection()["idle_timeout_ms"], 5000)
 
     def test_turn_detection_is_dynamic_for_confident_advanced_learners(self):
         beginner = default_state("Spanish")
