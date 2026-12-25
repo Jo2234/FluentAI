@@ -75,7 +75,9 @@ class WebServerMixin:
             server = server_class(("127.0.0.1", 0), handler)
         except PermissionError as exc:
             self.skipTest(f"Local socket bind is unavailable in this sandbox: {exc}")
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        # serve_forever() only notices shutdown() between polls; the 0.5s default
+        # made every server-backed test wait ~0.5s on teardown.
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         thread.start()
         try:
             yield server, server.server_address[1]
