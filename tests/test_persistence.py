@@ -47,6 +47,11 @@ def submit_worker(payload, counter_path, start, output):
         output.put(bridge.lesson_submit(payload))
 
 
+def set_xp_worker(path, xp):
+    with state_transaction(Path(path), 'Spanish') as state:
+        profile_state(state)['xp'] = xp
+
+
 class PersistenceTests(unittest.TestCase):
     def setUp(self):
         self.temp = TemporaryDirectory()
@@ -278,6 +283,120 @@ class PersistenceTests(unittest.TestCase):
         # A delayed autosave must not recreate the finalized transcript.
         bridge.call_checkpoint(call)
         self.assertFalse((self.path.parent / 'sessions' / 'current_call.json').exists())
+
+
+class StorageFormatAndParseCacheTests(unittest.TestCase):
+    """Compact writes and the per-process parsed-state cache must never serve stale data."""
+
+    def setUp(self):
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / 'progress.json'
+        self.state = load_state(self.path)
+
+    def test_writes_compact_json_that_round_trips(self):
+        with state_transaction(self.path, 'Spanish') as state:
+            profile_state(state)['xp'] = 12
+            state['learner']['display_name'] = 'Añil ünïcode'
+        text = self.path.read_text(encoding='utf-8')
+        self.assertEqual(text.count('\n'), 1)
+        self.assertTrue(text.endswith('}\n'))
+        self.assertNotIn('": ', text)
+        self.assertIn('Añil ünïcode', text)
+        self.assertEqual(json.loads(text), {k: v for k, v in load_state(self.path).items() if not k.startswith('_')})
+        self.assertEqual(profile_state(load_state(self.path))['xp'], 12)
+
+    def test_legacy_indented_file_still_loads_and_is_rewritten_compact(self):
+        legacy = dict(self.state)
+        profile_state(legacy)['xp'] = 31
+        atomic_write(self.path, (json.dumps(legacy, indent=2, ensure_ascii=False) + '\n').encode('utf-8'))
+        self.assertEqual(profile_state(load_state(self.path))['xp'], 31)
+        with state_transaction(self.path, 'Spanish') as state:
+            profile_state(state)['xp'] += 1
+        self.assertNotIn('\n  ', self.path.read_text(encoding='utf-8'))
+        self.assertEqual(profile_state(load_state(self.path))['xp'], 32)
+
+    def test_returned_states_are_independent_objects(self):
+        first = load_state(self.path)
+        second = load_state(self.path)
+        self.assertIsNot(first, second)
+        self.assertEqual(first, second)
+        profile_state(first)['xp'] = 500
+        first['events'].append({'id': 'mutated'})
+        self.assertEqual(profile_state(second)['xp'], 0)
+        third = load_state(self.path)
+        self.assertEqual(profile_state(third)['xp'], 0)
+        self.assertNotIn({'id': 'mutated'}, third['events'])
+
+    def test_repeat_loads_of_unchanged_file_skip_reparsing(self):
+        load_state(self.path)
+        from fluent_ai import state as state_module
+        with patch.object(state_module.json, 'loads', wraps=json.loads) as loads:
+            for _ in range(3):
+                load_state(self.path)
+        self.assertEqual(loads.call_count, 0)
+
+    def test_cache_sees_write_from_independent_process(self):
+        self.assertEqual(profile_state(load_state(self.path))['xp'], 0)
+        worker = multiprocessing.get_context('spawn').Process(target=set_xp_worker, args=(str(self.path), 77))
+        worker.start()
+        worker.join(30)
+        self.assertEqual(worker.exitcode, 0)
+        self.assertEqual(profile_state(load_state(self.path))['xp'], 77)
+
+    def test_cache_sees_same_size_in_place_rewrite_with_restored_mtime(self):
+        with state_transaction(self.path, 'Spanish') as state:
+            profile_state(state)['xp'] = 11
+        self.assertEqual(profile_state(load_state(self.path))['xp'], 11)
+        before = self.path.stat()
+        data = self.path.read_bytes()
+        self.assertEqual(data.count(b'"xp":11'), 1)
+        with self.path.open('r+b') as handle:  # Same inode, same size.
+            handle.write(data.replace(b'"xp":11', b'"xp":12'))
+        import os
+        os.utime(self.path, ns=(before.st_atime_ns, before.st_mtime_ns))
+        after = self.path.stat()
+        self.assertEqual((after.st_ino, after.st_size, after.st_mtime_ns), (before.st_ino, before.st_size, before.st_mtime_ns))
+        self.assertEqual(profile_state(load_state(self.path))['xp'], 12)
+
+    def test_corruption_after_cached_load_is_still_recovered(self):
+        load_state(self.path)
+        self.path.write_text('{not json', encoding='utf-8')
+        recovered = load_state(self.path)
+        self.assertTrue(recovered['_recovered_from_corruption'])
+        self.assertNotEqual(recovered['memory_generation'], self.state['memory_generation'])
+
+    def test_cache_is_keyed_by_default_language(self):
+        from fluent_ai import state as state_module
+        load_state(self.path, 'Spanish')
+        cached_french = load_state(self.path, 'French')
+        state_module._parsed_cache.clear()
+        self.assertEqual(cached_french, load_state(self.path, 'French'))
+
+    def test_lesson_submit_parses_state_file_at_most_twice(self):
+        lesson = generate_lesson(self.state)
+        lesson.update(session_id='parse-count', memory_generation=self.state['memory_generation'])
+        quiz = generate_quiz(self.state, lesson)
+        payload = {'state_path': str(self.path), 'language': 'Spanish', 'lesson': lesson, 'quiz': quiz,
+                   'answers': [q['answer'] for q in quiz]}
+        from fluent_ai import state as state_module
+        with patch.object(bridge, 'OpenAIProvider', FakeProvider), \
+                patch.object(state_module.json, 'loads', wraps=json.loads) as loads:
+            result = bridge.lesson_submit(payload)
+        self.assertTrue(result['ok'])
+        self.assertLessEqual(loads.call_count, 2)
+        self.assertIn('lesson:parse-count', load_state(self.path)['completed_sessions'])
+
+    def test_due_review_items_builds_lesson_bank_once(self):
+        from fluent_ai import agent
+        from fluent_ai.state import review_queue
+        queue = review_queue(self.state)
+        for topic in ('past tense', 'introductions', 'cafe orders'):
+            queue['review_topic_' + topic] = {'item_type': 'topic', 'target': topic, 'due_at': '2020-01-01T00:00:00+00:00'}
+        with patch.object(agent, '_lesson_bank_for_language', wraps=agent._lesson_bank_for_language) as bank:
+            due = agent.due_review_items(self.state)
+        self.assertEqual(bank.call_count, 1)
+        self.assertEqual(sorted(topic for _, topic in due), ['cafe orders', 'introductions', 'past tense'])
 
 
 if __name__ == '__main__':

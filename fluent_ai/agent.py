@@ -128,13 +128,15 @@ def due_review_items(state: dict[str, Any], now: datetime | None = None) -> list
     if not isinstance(queue, dict):
         return due_items
 
+    bank = None  # lesson_bank() deep-copies the whole bank: build it once, lazily.
     for key, item in queue.items():
         if not isinstance(item, dict):
             continue
         if item.get("item_type") and item.get("item_type") != "topic":
             continue
         topic = str(item.get("target") or item.get("topic") or key)
-        bank = _lesson_bank_for_language(active_language(state))
+        if bank is None:
+            bank = _lesson_bank_for_language(active_language(state))
         if topic not in bank and topic not in LESSON_BANK:
             continue
         due_at = _parse_due_at(item.get("due_at"))
