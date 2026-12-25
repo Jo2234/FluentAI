@@ -117,11 +117,17 @@ def state_transaction(path: Path, language: str | None = None, *, generation: st
     with state_lock(path):
         state = load_state(path, language)
         check_generation(state, generation)
+        loaded = (state["memory_generation"], state.get("storage_revision", 0), _write_count(path))
         if language:
             state["active_language"] = language
             language_state(state, language)
         yield state
-        save_state(path, state)
+        if (state.get("memory_generation"), state.get("storage_revision", 0), _write_count(path)) == loaded:
+            # The lock has been held since the load and nothing wrote this file,
+            # so the snapshot is current: skip save_state's re-read and re-parse.
+            _write_state(path, state)
+        else:
+            save_state(path, state)
 
 
 def utc_now() -> str:
@@ -439,6 +445,14 @@ def save_state(path: Path, state: dict[str, Any]) -> None:
         _write_state(path, state)
 
 
+_write_counts: dict[str, int] = {}
+_write_counts_guard = threading.Lock()
+
+
+def _write_count(path: Path) -> int:
+    return _write_counts.get(str(Path(path).resolve()), 0)
+
+
 def _write_state(path: Path, state: dict[str, Any]) -> None:
     state["updated_at"] = utc_now()
     language_state(state)["updated_at"] = state["updated_at"]
@@ -447,6 +461,9 @@ def _write_state(path: Path, state: dict[str, Any]) -> None:
     _cap_events(state)
     persisted = {key: value for key, value in state.items() if not key.startswith("_")}
     atomic_write(path, (json.dumps(persisted, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    key = str(Path(path).resolve())
+    with _write_counts_guard:
+        _write_counts[key] = _write_counts.get(key, 0) + 1
 
 
 def reset_language_state(state: dict[str, Any], language: str) -> dict[str, Any]:
