@@ -130,6 +130,7 @@ class OpenAIProvider:
             "model": realtime_model,
             "voice": voice,
             "turn_detection": turn_detection,
+            "instructions": instructions,
         }
 
     def analyze_camera_frame(self, state: dict[str, Any], image_data_url: str) -> dict[str, Any]:

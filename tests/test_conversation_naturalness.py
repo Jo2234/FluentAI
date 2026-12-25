@@ -44,6 +44,8 @@ class NaturalConversationTests(unittest.TestCase):
         self.assertIn("2.5 seconds", instructions)
         self.assertIn("short check-in", instructions)
         self.assertIn("english", instructions)
+        # The renderer extends these server-built instructions instead of replacing them.
+        self.assertEqual(result["instructions"], captured["payload"]["session"]["instructions"])
 
     def test_english_help_covers_common_confusion_phrases(self):
         state = default_state("Spanish")
