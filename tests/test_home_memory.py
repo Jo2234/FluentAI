@@ -89,6 +89,16 @@ class HomeMemoryBridgeTests(unittest.TestCase):
             save_temp_state(path, state)
             self.assertEqual(home_summary({"state_path": str(path), "language": "Spanish"})["today"]["kind"], "fresh_lesson")
 
+    def test_home_summary_carries_status_logs_and_persists_language(self):
+        with TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "progress.json"
+            save_temp_state(path, default_state("Spanish"))
+            result = home_summary({"state_path": str(path), "language": "French"})
+            self.assertEqual(result["profile"]["language"], "French")
+            self.assertIn("[Memory Agent] Loaded local learner profile.", result["logs"])
+            self.assertTrue(any(line.startswith("[OpenAI Model Agent]") for line in result["logs"]))
+            self.assertEqual(load_state(path)["active_language"], "French")
+
     def test_memory_inspect_sanitizes_secrets_images_and_transcripts(self):
         with TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "progress.json"
