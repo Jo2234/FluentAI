@@ -3,7 +3,7 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { redactSecrets } = require("./security");
-const { PersistentBridge, persistentBridgeEnabled } = require("./bridge_client");
+const { PersistentBridge, MODEL_COMMANDS, persistentBridgeEnabled } = require("./bridge_client");
 
 const projectRoot = process.env.FLUENTAI_PROJECT_ROOT || path.resolve(__dirname, "..", "..");
 const pythonExecutable = resolvePythonExecutable();
@@ -253,24 +253,42 @@ if (process.env.FLUENTAI_FAKE_MEDIA === "1") {
   app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 }
 
+function spawnServeProcess(mode) {
+  const bridge = resolveBridgeCommand(mode);
+  // The key is sent per request so a saved, changed, or removed key applies
+  // immediately; it is not baked into the long-lived process environment.
+  const env = { ...bridge.env };
+  delete env.OPENAI_API_KEY;
+  return spawn(bridge.command, bridge.args, { cwd: bridge.cwd, env });
+}
+
 const persistentBridge = new PersistentBridge({
   enabled: persistentBridgeEnabled(),
-  spawnServer() {
-    const bridge = resolveBridgeCommand("serve");
-    // The key is sent per request so a saved, changed, or removed key applies
-    // immediately; it is not baked into the long-lived process environment.
-    const env = { ...bridge.env };
-    delete env.OPENAI_API_KEY;
-    return spawn(bridge.command, bridge.args, { cwd: bridge.cwd, env });
-  },
+  spawnServer: () => spawnServeProcess("serve"),
+  log: (message) => console.log(redactSecrets(message))
+});
+
+// Model and network calls get their own warm server so they never queue behind
+// light calls (or each other: a busy server hands the call to a one-shot spawn).
+// A sent request is never retried, and the server closes after a minute idle.
+const modelBridge = new PersistentBridge({
+  name: "Model bridge",
+  enabled: persistentBridgeEnabled(),
+  commands: MODEL_COMMANDS,
+  spawnServer: () => spawnServeProcess("serve-model"),
+  timeoutMs: 180000,
+  busyFallback: true,
+  retrySent: false,
+  idleMs: 60000,
   log: (message) => console.log(redactSecrets(message))
 });
 
 function runBridge(command, payload = {}, options = {}) {
-  if (!options.openAIKey && persistentBridge.handles(command)) {
+  const server = options.openAIKey ? null : [persistentBridge, modelBridge].find((bridge) => bridge.handles(command));
+  if (server) {
     const statePath = resolveStatePath();
     const env = { OPENAI_API_KEY: resolvedOpenAIKeyForChild() || null };
-    return persistentBridge
+    return server
       .request(command, withStatePath(payload, statePath), env)
       .then((result) => redactSecrets(result))
       .catch((error) => {
@@ -372,6 +390,7 @@ app.whenReady().then(() => {
 
 app.on("will-quit", () => {
   persistentBridge.stop();
+  modelBridge.stop();
 });
 
 app.on("window-all-closed", () => {

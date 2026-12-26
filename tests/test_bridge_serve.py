@@ -92,6 +92,49 @@ class ServeModeTests(unittest.TestCase):
             self.assertEqual(served, spawned, command)
         self.assertIsNone(self.server.proc.poll())
 
+    def test_model_server_serves_model_commands_and_refuses_the_rest(self):
+        model = ServeProcess(self.dir, args=("-m", "fluent_ai.desktop_bridge", "serve-model"))
+        try:
+            for command in ("memory_delete_all", "memory_export", "validate_key", "onboarding_submit", "status"):
+                response = model.call(command, {"state_path": self.state_path})
+                self.assertNotIn("result", response)
+                self.assertIn("not served", response["error"])
+            # No key: the command runs and returns its normal "OpenAI required" result.
+            response = model.call("lesson_start", {"state_path": self.state_path, "language": "Spanish"})
+            self.assertEqual(response["result"], spawn_call("lesson_start", {"state_path": self.state_path, "language": "Spanish"}, self.dir))
+            self.assertFalse(response["result"]["ok"])
+        finally:
+            model.close()
+
+    def test_model_server_runs_a_lesson_with_a_mocked_provider(self):
+        class FakeProvider:
+            model = "test-model"
+            last_error = None
+            available = True
+            api_key = "sk-test"
+
+            def status(self):
+                return "OpenAI enabled: model test-model."
+
+            def enhance_lesson(self, state, lesson):
+                return {**lesson, "source": "openai"}
+
+            def evaluate_quiz_answers(self, state, lesson, items):
+                return None
+
+        allowed = bridge.MODEL_SERVE_COMMANDS
+        payload = {"state_path": self.state_path, "language": "Spanish"}
+        with patch("fluent_ai.desktop_bridge.OpenAIProvider", FakeProvider):
+            start = bridge.handle_serve_request(json.dumps({"id": 1, "command": "lesson_start", "payload": payload}), allowed)["result"]
+            answers = [question["answer"] for question in start["quiz"]]
+            submit = bridge.handle_serve_request(
+                json.dumps({"id": 2, "command": "lesson_submit", "payload": {**payload, "lesson": start["lesson"], "quiz": start["quiz"], "answers": answers}}),
+                allowed,
+            )
+        self.assertEqual(submit["id"], 2)
+        self.assertTrue(submit["result"]["ok"], submit)
+        self.assertGreater(submit["result"]["profile"]["xp"], 0)
+
     def test_model_and_network_commands_are_refused(self):
         for command in ("lesson_start", "lesson_submit", "conversation_reply", "phrase_audio", "validate_key", "nope"):
             response = self.server.call(command, {"state_path": self.state_path})
@@ -186,6 +229,10 @@ class ServeInProcessTests(unittest.TestCase):
         block = re.search(r"PERSISTENT_COMMANDS = new Set\(\[(.*?)\]\)", source, re.S).group(1)
         self.assertEqual(set(re.findall(r'"([a-z_]+)"', block)), set(bridge.SERVE_COMMANDS))
         self.assertTrue(bridge.SERVE_COMMANDS <= set(bridge.COMMANDS))
+        model_block = re.search(r"MODEL_COMMANDS = new Set\(\[(.*?)\]\)", source, re.S).group(1)
+        self.assertEqual(set(re.findall(r'"([a-z_]+)"', model_block)), set(bridge.MODEL_SERVE_COMMANDS))
+        self.assertTrue(bridge.MODEL_SERVE_COMMANDS <= set(bridge.COMMANDS))
+        self.assertFalse(bridge.MODEL_SERVE_COMMANDS & bridge.SERVE_COMMANDS)
 
 
 if __name__ == "__main__":

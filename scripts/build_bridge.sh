@@ -104,10 +104,36 @@ print(json.dumps({"label": "serve", "ok": True, "openai_status": statuses}, ensu
 PY
 }
 
+run_model_serve_smoke() {
+  local output_file="$SMOKE_ROOT/serve-model.jsonl"
+  local state="$STATE_DIR/progress.json"
+  (
+    cd "$SMOKE_CWD"
+    printf '%s\n' \
+      "{\"id\":1,\"command\":\"status\",\"payload\":{\"state_path\":\"$state\"},\"env\":{\"OPENAI_API_KEY\":null}}" \
+      "{\"id\":2,\"command\":\"lesson_start\",\"payload\":{\"state_path\":\"$state\",\"language\":\"Spanish\"},\"env\":{\"OPENAI_API_KEY\":null}}" \
+      | env -u PYTHONPATH -u PYTHONHOME -u OPENAI_API_KEY "$BRIDGE" serve-model >"$output_file"
+  )
+
+  "$PYTHON" - "$output_file" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+lines = [json.loads(line) for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()]
+if [line["id"] for line in lines] != [1, 2] or "not served" not in lines[0].get("error", ""):
+    raise SystemExit("serve-model smoke failed: light command was not refused")
+if "OPENAI_API_KEY" not in lines[1]["result"].get("error", ""):
+    raise SystemExit("serve-model smoke failed: lesson_start did not run")
+print(json.dumps({"label": "serve-model", "ok": True}, ensure_ascii=True))
+PY
+}
+
 run_status_smoke "self-contained"
 run_status_smoke "missing-key"
 run_status_smoke "sdk-import"
 (cd "$SMOKE_CWD" && env -u PYTHONPATH -u PYTHONHOME "$BRIDGE" --check-openai-sdk)
 run_serve_smoke
+run_model_serve_smoke
 
 du -sh "$DIST_DIR/fluentai-bridge"

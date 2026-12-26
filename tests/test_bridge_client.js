@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
-const { PersistentBridge, PERSISTENT_COMMANDS, persistentBridgeEnabled } = require("../desktop/electron/bridge_client");
+const { PersistentBridge, PERSISTENT_COMMANDS, MODEL_COMMANDS, persistentBridgeEnabled } = require("../desktop/electron/bridge_client");
 
 // Fake `desktop_bridge serve` child: records request lines; tests answer them.
 function fakeChild() {
@@ -40,7 +40,8 @@ function harness(options = {}) {
     log: (line) => logs.push(line),
     timeoutMs: options.timeoutMs || 1000,
     maxFailures: options.maxFailures || 3,
-    enabled: options.enabled ?? true
+    enabled: options.enabled ?? true,
+    ...(options.model ? { name: "Model bridge", commands: MODEL_COMMANDS, busyFallback: true, retrySent: false, idleMs: options.idleMs || 0 } : {})
   });
   return { bridge, children, logs };
 }
@@ -164,6 +165,49 @@ async function main() {
     assert.equal(bridge.failures, 0);
     assert.equal(bridge.handles("status"), false);
     assert(logs.includes("[Bridge] Persistent bridge server stopped."));
+  }
+
+  // Model lane: busy hands the call back (caller spawns) instead of queueing.
+  {
+    const { bridge, children } = harness({ model: true });
+    assert(bridge.handles("lesson_submit")); assert(!bridge.handles("status")); assert(!bridge.handles("memory_delete_all"));
+    const first = bridge.request("lesson_start", {}, {});
+    await assert.rejects(bridge.request("vision_analyze_frame", {}, {}), /busy/);
+    assert.equal(children[0].requests.length, 1, "the busy request was never sent");
+    children[0].reply(children[0].requests[0], { ok: true, n: 1 });
+    assert.deepEqual(await first, { ok: true, n: 1 });
+    const second = bridge.request("vision_analyze_frame", {}, {});
+    children[0].reply(children[0].requests[1], { ok: true, n: 2 });
+    assert.deepEqual(await second, { ok: true, n: 2 });
+    assert.equal(children.length, 1, "one warm process serves sequential model calls");
+  }
+  // Model lane: a crash or timeout after sending resolves an error and never retries the write.
+  {
+    const { bridge, children } = harness({ model: true });
+    const pending = bridge.request("lesson_submit", {}, {});
+    children[0].emit("close", null, "SIGKILL");
+    const result = await pending;
+    assert.equal(result.ok, false); assert.match(result.error, /Agent process failed/);
+    const timed = harness({ model: true, timeoutMs: 20 });
+    const slow = await timed.bridge.request("conversation_reply", {}, {});
+    assert.equal(slow.ok, false); assert.match(slow.error, /timed out/);
+    // A refusal means the command never ran, so the caller may still fall back.
+    const refused = bridge.request("lesson_start", {}, {});
+    children[1].stdout.emit("data", JSON.stringify({ id: children[1].requests[0].id, error: "Command is not served persistently" }) + "\n");
+    await assert.rejects(refused, /refused/);
+  }
+  // Model lane: idle close is not a failure, and the next call starts a fresh server.
+  {
+    const { bridge, children, logs } = harness({ model: true, idleMs: 10 });
+    const pending = bridge.request("phrase_audio", {}, {});
+    children[0].reply(children[0].requests[0], { ok: true });
+    await pending;
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert(logs.some((line) => line.includes("closed after 10ms idle")));
+    children[0].emit("close", 0, null);
+    assert.equal(bridge.failures, 0);
+    bridge.request("phrase_audio", {}, {});
+    assert.equal(children.length, 2);
   }
 
   console.log("bridge client tests passed");

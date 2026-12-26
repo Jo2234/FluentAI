@@ -2211,6 +2211,25 @@ SERVE_COMMANDS = frozenset(
     }
 )
 
+# Frequent model and network commands served by a second long-lived process
+# (``serve-model``). The desktop client sends one request at a time to it,
+# spawns a one-shot process when it is busy, and never retries a request it has
+# already sent, so non-idempotent writes cannot run twice. Keep in sync with
+# desktop/electron/bridge_client.js MODEL_COMMANDS.
+MODEL_SERVE_COMMANDS = frozenset(
+    {
+        "lesson_start",
+        "lesson_submit",
+        "conversation_start",
+        "conversation_reply",
+        "conversation_end",
+        "vision_analyze_frame",
+        "phrase_audio",
+        "realtime_client_secret",
+        "call_checkpoint_summarize",
+    }
+)
+
 
 def run_command(command: str, payload: Any) -> dict[str, Any]:
     """Run one command with the same error shape as the spawn-per-call path."""
@@ -2232,7 +2251,7 @@ def _apply_request_env(env: Any) -> None:
             os.environ[key] = str(value)
 
 
-def handle_serve_request(line: str) -> dict[str, Any]:
+def handle_serve_request(line: str, allowed: frozenset[str] = SERVE_COMMANDS) -> dict[str, Any]:
     """Execute one serve-mode request line and return its response envelope.
 
     ``{"id", "result"}`` mirrors what spawn-per-call would print. ``{"id", "error"}``
@@ -2246,7 +2265,7 @@ def handle_serve_request(line: str) -> dict[str, Any]:
         return {"id": None, "error": "Malformed request: expected an object"}
     request_id = request.get("id")
     command = request.get("command")
-    if not isinstance(command, str) or command not in SERVE_COMMANDS:
+    if not isinstance(command, str) or command not in allowed:
         return {"id": request_id, "error": f"Command is not served persistently: {command}"}
 
     # Per-request env (e.g. a changed or removed OPENAI_API_KEY) and anything a
@@ -2265,7 +2284,7 @@ def handle_serve_request(line: str) -> dict[str, Any]:
     return {"id": request_id, "result": result}
 
 
-def serve(stdin: Any = None, stdout: Any = None) -> int:
+def serve(stdin: Any = None, stdout: Any = None, allowed: frozenset[str] = SERVE_COMMANDS) -> int:
     """Serve newline-delimited JSON requests serially until stdin closes."""
     stdin = stdin if stdin is not None else sys.stdin
     stdout = stdout if stdout is not None else sys.stdout
@@ -2275,7 +2294,7 @@ def serve(stdin: Any = None, stdout: Any = None) -> int:
             return 0
         if not line.strip():
             continue
-        response = handle_serve_request(line)
+        response = handle_serve_request(line, allowed)
         try:
             stdout.write(json.dumps(response, ensure_ascii=True) + "\n")
             stdout.flush()
@@ -2283,7 +2302,7 @@ def serve(stdin: Any = None, stdout: Any = None) -> int:
             return 0
 
 
-def _serve_main() -> None:
+def _serve_main(allowed: frozenset[str] = SERVE_COMMANDS) -> None:
     # Keep a private handle on the real stdout for protocol lines, then point
     # fd 1 and sys.stdout at stderr so stray Python or native writes cannot
     # corrupt the protocol.
@@ -2291,16 +2310,19 @@ def _serve_main() -> None:
     sys.stdout.flush()
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     sys.stdout = sys.stderr
-    raise SystemExit(serve(sys.stdin, protocol))
+    raise SystemExit(serve(sys.stdin, protocol, allowed))
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="JSON bridge for the FluentAI desktop app.")
-    parser.add_argument("command", choices=sorted([*COMMANDS, "serve"]))
+    parser.add_argument("command", choices=sorted([*COMMANDS, "serve", "serve-model"]))
     args = parser.parse_args()
 
     if args.command == "serve":
         _serve_main()
+        return
+    if args.command == "serve-model":
+        _serve_main(MODEL_SERVE_COMMANDS)
         return
 
     try:
