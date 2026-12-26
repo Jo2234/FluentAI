@@ -708,6 +708,21 @@ class AgentTests(unittest.TestCase):
         self.assertIn(topic["topic"], memory["recent_topics"])
         self.assertEqual([event["type"] for event in language_state(updated_state)["history"][:2]], ["conversation_started", "learner_replied"])
 
+    def test_conversation_runner_skips_unused_reply_after_final_turn(self):
+        phases = []
+
+        def counting_tutor(topic, state, transcript, phase, fallback):
+            phases.append((phase, len(transcript)))
+            return fake_tutor_reply(topic, state, transcript, phase, fallback)
+
+        transcript, _state, _topic = run_conversation(
+            state=default_state("Spanish"), turns=3, mode="auto", video_on=False, video_object=None,
+            tutor_reply_fn=counting_tutor,
+        )
+        self.assertEqual(len(transcript), 3)
+        self.assertEqual(phases, [("opening", 0), ("follow_up", 1), ("follow_up", 2)])
+        self.assertTrue(all(turn.tutor_text for turn in transcript))
+
     def test_video_object_steers_beginner_conversation(self):
         state = default_state("Spanish")
 
