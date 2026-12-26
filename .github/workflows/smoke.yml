@@ -17,10 +17,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      # uv resolves and installs the same '.[dev]' extras as pip, several times
+      # faster, and caches downloaded wheels between runs.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
       - name: Install package
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e '.[dev]'
+        run: uv pip install --system -e '.[dev]'
       - name: Ruff safety lint
         run: ruff check .
       - name: Unit tests
