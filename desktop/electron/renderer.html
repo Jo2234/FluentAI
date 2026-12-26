@@ -3882,7 +3882,9 @@
       const now = Date.now();
       if (reason === "loop" && state.lastVisionFrameHash && now - state.lastVisionAt < 30000 &&
           !cameraFrameChanged(state.lastVisionFrameHash, frame.sample)) return { skipped: true };
-      const result = await window.fluentAI.analyzeCameraFrame(bridgePayload({ image: frame.image }));
+      const image = frame.image;
+      if (!image) return { ok: false, error: "Camera frame was not ready yet." };
+      const result = await window.fluentAI.analyzeCameraFrame(bridgePayload({ image }));
       // Failed requests remain retryable; cache only successful analysis from this camera.
       if (sequence === state.visionSequence && result && result.ok) {
         state.lastVisionFrameHash = frame.sample;
@@ -4026,20 +4028,39 @@
         });
       }
       if (video !== state.cameraVideo || !video.videoWidth || !video.videoHeight) return null;
-      const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
-      const canvas = state.cameraCanvas || (state.cameraCanvas = document.createElement("canvas"));
-      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-      const context = canvas.getContext("2d");
-      if (!context) return null;
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const sampleCanvas = state.cameraSampleCanvas || (state.cameraSampleCanvas = document.createElement("canvas"));
-      sampleCanvas.width = 32;
-      sampleCanvas.height = 24;
+      if (sampleCanvas.width !== 32 || sampleCanvas.height !== 24) {
+        sampleCanvas.width = 32;
+        sampleCanvas.height = 24;
+      }
       const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
       if (!sampleContext) return null;
-      sampleContext.drawImage(canvas, 0, 0, 32, 24);
-      return { image: canvas.toDataURL("image/jpeg", 0.72), sample: sampleContext.getImageData(0, 0, 32, 24).data };
+      sampleContext.drawImage(video, 0, 0, 32, 24);
+      const sample = sampleContext.getImageData(0, 0, 32, 24).data;
+      let image;
+      // The loop skips most frames as unchanged, so JPEG-encode only when the image is read.
+      return {
+        sample,
+        get image() {
+          if (image === undefined) image = encodeCameraFrame(video);
+          return image;
+        }
+      };
+    }
+
+    function encodeCameraFrame(video) {
+      const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+      const width = Math.max(1, Math.round(video.videoWidth * scale));
+      const height = Math.max(1, Math.round(video.videoHeight * scale));
+      const canvas = state.cameraCanvas || (state.cameraCanvas = document.createElement("canvas"));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      const context = canvas.getContext("2d");
+      if (!context) return null;
+      context.drawImage(video, 0, 0, width, height);
+      return canvas.toDataURL("image/jpeg", 0.72);
     }
 
     function visualContextText() {
