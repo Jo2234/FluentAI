@@ -68,6 +68,8 @@ DEFAULT_PROGRESS_PATH = Path("data/progress.json")
 MODEL_FAILURE_MESSAGE = "The tutor model timed out or failed. Your progress is safe — try again."
 CHECKPOINT_MAX_AGE = timedelta(hours=24)
 TTS_CACHE_LIMIT = 50
+COMPLETED_SESSIONS_KEEP = 100
+COMPLETED_SESSION_MAX_AGE = timedelta(days=7)
 SUPPORTED_LANGUAGES = {
     "hindi": "Hindi",
     "spanish": "Spanish",
@@ -128,6 +130,7 @@ def _session_command(kind):
                         if cached:
                             _discard_matching_checkpoint(_path(payload), f"current_{kind}.json", session_id, generation)
                             result = copy.deepcopy(cached)
+                            result.pop("completed_at", None)
                             latest["active_language"] = _language(payload) if payload.get("language") else active_language(latest)
                             result["profile"] = profile_for(latest)
                             return result
@@ -139,8 +142,35 @@ def _session_command(kind):
 
 
 def _remember_result(state: dict[str, Any], payload: dict[str, Any], result: dict[str, Any]) -> None:
-    if payload.get("_session_key"):
-        state.setdefault("completed_sessions", {})[payload["_session_key"]] = copy.deepcopy(result)
+    """Keep a replayable result so a retried submit never awards progress twice.
+
+    The profile is rebuilt on replay, so it is not stored. Old entries are pruned
+    only when more than COMPLETED_SESSIONS_KEEP newer ones exist and they are older
+    than COMPLETED_SESSION_MAX_AGE (far past the 24h checkpoint expiry).
+    """
+    if not payload.get("_session_key"):
+        return
+    completed = state.setdefault("completed_sessions", {})
+    entry = {key: copy.deepcopy(value) for key, value in result.items() if key != "profile"}
+    entry["completed_at"] = utc_now()
+    completed.pop(payload["_session_key"], None)
+    completed[payload["_session_key"]] = entry
+    _prune_completed_sessions(completed)
+
+
+def _prune_completed_sessions(completed: dict[str, Any]) -> None:
+    for value in completed.values():
+        if isinstance(value, dict):
+            value.pop("profile", None)
+    keys = list(completed)
+    if len(keys) <= COMPLETED_SESSIONS_KEEP:
+        return
+    cutoff = datetime.now(timezone.utc) - COMPLETED_SESSION_MAX_AGE
+    for key in keys[:-COMPLETED_SESSIONS_KEEP]:
+        value = completed[key]
+        completed_at = _parse_datetime(value.get("completed_at")) if isinstance(value, dict) else None
+        if completed_at is None or completed_at < cutoff:
+            del completed[key]
 
 
 def onboarding_status(payload: dict[str, Any]) -> dict[str, Any]:

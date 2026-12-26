@@ -62,6 +62,35 @@ class PersistenceTests(unittest.TestCase):
         quiz = generate_quiz(self.state, lesson)
         return {**self.payload, 'lesson': lesson, 'quiz': quiz, 'answers': [q['answer'] for q in quiz]}
 
+    def test_completed_session_cache_omits_profile_and_replays_once(self):
+        payload = self.lesson_payload('slim-1')
+        with patch.object(bridge, 'OpenAIProvider', FakeProvider):
+            first = bridge.lesson_submit(payload)
+            repeated = bridge.lesson_submit(payload)
+        stored = load_state(self.path)['completed_sessions']['lesson:slim-1']
+        self.assertNotIn('profile', stored)
+        self.assertIn('completed_at', stored)
+        self.assertNotIn('completed_at', repeated)
+        self.assertEqual(repeated['results'], first['results'])
+        self.assertEqual(repeated['profile']['xp'], first['profile']['xp'])
+        self.assertEqual(profile_state(load_state(self.path))['xp'], first['profile']['xp'])
+
+    def test_completed_session_pruning_keeps_recent_and_newest_entries(self):
+        old = '2020-01-01T00:00:00+00:00'
+        completed = {f'lesson:old-{i}': {'ok': True, 'completed_at': old, 'profile': {'xp': 1}}
+                     for i in range(bridge.COMPLETED_SESSIONS_KEEP + 5)}
+        completed['lesson:legacy'] = {'ok': True, 'profile': {'xp': 1}}
+        completed = {'lesson:recent-beyond-cap': {'ok': True, 'completed_at': bridge.utc_now()}, **completed}
+        bridge._prune_completed_sessions(completed)
+        self.assertEqual(len(completed), bridge.COMPLETED_SESSIONS_KEEP + 1)
+        self.assertIn('lesson:recent-beyond-cap', completed)
+        self.assertIn('lesson:legacy', completed)
+        self.assertNotIn('lesson:old-0', completed)
+        self.assertTrue(all('profile' not in value for value in completed.values()))
+        before = dict(completed)
+        bridge._prune_completed_sessions(completed)
+        self.assertEqual(completed, before)
+
     def test_independent_processes_preserve_same_and_other_language_updates(self):
         ctx = multiprocessing.get_context('spawn')
         start = ctx.Event()
