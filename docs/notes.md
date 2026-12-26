@@ -41,3 +41,7 @@ The same recording gained explanatory synthetic narration and captions on 2026-0
 ## Live API recording (2026-09-13)
 
 Replaced the portfolio video and screenshot with a continuous real-provider capture: five completed GPT-5.5 Responses calls, generated lesson, specific quiz/tutor feedback, and persistence of 55 XP plus three reviews. Used a disposable A1 profile, with no existing private learner data. Nine explanatory narration cues accompany the 93-second video. Validation passed 133 Python tests and 11 JavaScript renderer scenarios; microphone, camera, and Realtime voice were outside this recording's scope. See [capture provenance](DEMO.md).
+
+## Bridge build reuse (2026-12-25)
+
+`scripts/build_bridge.sh` now reuses the frozen bridge when its input fingerprint matches the last smoke-passing build. Local timing: 9.3s first build, 0.6s on three unchanged re-runs, ~9s after a `fluent_ai/` edit or with `FLUENTAI_BRIDGE_REBUILD=1`. All three bridge smokes passed on every run. Limit: current `openai` 3.x no longer installs `distro`/`httpx`, which the spec collects; measurement used `openai<3`.

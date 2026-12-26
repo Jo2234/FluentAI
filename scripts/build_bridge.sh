@@ -17,7 +17,41 @@ if ! "$PYTHON" -c "import PyInstaller" >/dev/null 2>&1; then
   "$PYTHON" -m pip install pyinstaller
 fi
 
-"$PYTHON" -m PyInstaller "$SPEC" --noconfirm --clean --distpath "$DIST_DIR" --workpath "$ROOT_DIR/build"
+# Fingerprint everything that ends up inside the frozen bridge: the Python
+# package, the packaging spec/entry point, project metadata, the interpreter and
+# every installed distribution version. If it matches the last successful build,
+# reuse the existing bridge instead of re-running PyInstaller (~8-10s).
+# Set FLUENTAI_BRIDGE_REBUILD=1 to force a clean rebuild.
+STAMP="$DIST_DIR/.bridge-inputs.sha256"
+INPUTS_HASH="$("$PYTHON" - "$ROOT_DIR" <<'PY'
+import hashlib
+import importlib.metadata
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+digest = hashlib.sha256()
+paths = [root / "pyproject.toml"]
+for folder in ("fluent_ai", "packaging"):
+    paths.extend(p for p in (root / folder).rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+for path in sorted(paths):
+    digest.update(path.relative_to(root).as_posix().encode())
+    digest.update(b"\0")
+    digest.update(path.read_bytes())
+    digest.update(b"\0")
+digest.update(sys.version.encode())
+dists = sorted(f"{d.metadata['Name']}=={d.version}" for d in importlib.metadata.distributions())
+digest.update("\n".join(dists).encode())
+print(digest.hexdigest())
+PY
+)"
+
+if [[ "${FLUENTAI_BRIDGE_REBUILD:-}" != "1" && -x "$BRIDGE" && -f "$STAMP" && "$(cat "$STAMP")" == "$INPUTS_HASH" ]]; then
+  echo "Bridge inputs unchanged; reusing $BRIDGE (FLUENTAI_BRIDGE_REBUILD=1 forces a rebuild)."
+else
+  rm -f "$STAMP"
+  "$PYTHON" -m PyInstaller "$SPEC" --noconfirm --clean --distpath "$DIST_DIR" --workpath "$ROOT_DIR/build"
+fi
 
 if [[ ! -x "$BRIDGE" ]]; then
   echo "Expected bridge artifact was not created at $BRIDGE" >&2
@@ -80,5 +114,8 @@ PY
 run_status_smoke "self-contained"
 run_status_smoke "missing-key"
 run_status_smoke "sdk-import"
+
+# Only record the fingerprint once the freshly built (or reused) bridge passed its smokes.
+printf '%s\n' "$INPUTS_HASH" >"$STAMP"
 
 du -sh "$DIST_DIR/fluentai-bridge"

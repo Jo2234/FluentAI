@@ -21,7 +21,7 @@ npm run check
 npm run build:app
 ```
 
-`build:app` invokes `package:mac`, which runs `scripts/build_bridge.sh` followed by Electron Builder. The bridge script requires `.venv/bin/python`, installs PyInstaller if missing, and checks standalone status, missing-key behavior, and SDK import using temporary state outside the checkout. No paid API call is needed for these build smokes.
+`build:app` invokes `package:mac`, which runs `scripts/build_bridge.sh` followed by Electron Builder. The bridge script requires `.venv/bin/python`, installs PyInstaller if missing, and checks standalone status, missing-key behavior, and SDK import using temporary state outside the checkout. No paid API call is needed for these build smokes. It skips PyInstaller when a fingerprint of `fluent_ai/`, `packaging/`, `pyproject.toml`, the interpreter and installed distributions matches the last smoke-passing build (stored in `dist-py/.bridge-inputs.sha256`); `FLUENTAI_BRIDGE_REBUILD=1` forces a rebuild.
 
 On Apple Silicon the app normally appears at `dist/mac-arm64/FluentAI.app`; other architectures can use `dist/mac/FluentAI.app`. Use the actual output directory reported by Electron Builder. `npm run sign:mac` applies ad-hoc signing to these paths. To check the result:
 
