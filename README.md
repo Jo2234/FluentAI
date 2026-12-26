@@ -145,7 +145,7 @@ The desktop app calls the same Python bridge/API as the CLI and web UI, so demo 
 ```bash
 python -m unittest discover -s tests -q
 python scripts/smoke_demo.py
-npm run check
+npm run check   # Ruff, JS checks, Python tests and smoke: the same steps as CI
 ```
 
 With `OPENAI_API_KEY` set in `.env`, also run:
