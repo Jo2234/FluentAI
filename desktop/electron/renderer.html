@@ -4130,7 +4130,7 @@
           if (generation !== state.uiGeneration) return false;
           setCallStatus("Call saved. Press Call to reconnect.");
           renderChat();
-          await loadHomeSummary();
+          // Home is hidden here; showHome() reloads the summary whenever Home is shown.
           return true;
         } catch (error) {
           if (generation !== state.uiGeneration) return false;
@@ -5078,7 +5078,6 @@
       queueLessonCheckpoint.cancel();
       renderQuizResults(result.results, result.summary);
       setBusy(false, `Score ${result.summary.score}`);
-      await loadHomeSummary();
     }
 
     function renderQuizResults(results, summary) {
@@ -5271,7 +5270,6 @@
       appendLogs(result.logs);
       renderChat();
       setBusy(false, result.done ? "Turn target reached. You can keep chatting." : "Your turn.");
-      await loadHomeSummary();
       els.chatInput.focus();
     }
 
