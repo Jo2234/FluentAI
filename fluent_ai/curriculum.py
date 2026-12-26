@@ -28,11 +28,32 @@ _ALIASES = {
 
 _RAW_CACHE: dict[str, dict[str, Any]] = {}
 _BANK_CACHE: dict[str, dict[str, dict[str, Any]]] = {}
+_TOPIC_KEYS_CACHE: dict[str, frozenset[str]] = {}
 _TOPICS_CACHE: dict[str, dict[str, list[str]]] = {}
 _CONVERSATION_CACHE: dict[str, dict[str, list[dict[str, Any]]]] = {}
 
 
 def lesson_bank(language: str) -> dict[str, dict[str, Any]]:
+    """Independent deep copy of the whole bank; prefer lesson_topic()/lesson_topics() on hot paths."""
+    return copy.deepcopy(_cached_bank(language))
+
+
+def lesson_topics(language: str) -> frozenset[str]:
+    """Read-only set of bank topic keys (aliases included) for membership checks."""
+    key = _language_key(language)
+    if key not in _TOPIC_KEYS_CACHE:
+        _TOPIC_KEYS_CACHE[key] = frozenset(_cached_bank(key))
+    return _TOPIC_KEYS_CACHE[key]
+
+
+def lesson_topic(language: str, topic: str) -> dict[str, Any] | None:
+    """Independent deep copy of one bank entry, or None when the topic is not in the bank."""
+    entry = _cached_bank(language).get(str(topic))
+    return copy.deepcopy(entry) if entry is not None else None
+
+
+def _cached_bank(language: str) -> dict[str, dict[str, Any]]:
+    """Shared cache: never return this to callers without copying."""
     key = _language_key(language)
     if key not in _BANK_CACHE:
         raw = _load_language(key)
@@ -43,7 +64,7 @@ def lesson_bank(language: str) -> dict[str, dict[str, Any]]:
                 if isinstance(details, dict):
                     bank[str(topic)] = _topic_to_lesson(details)
         _BANK_CACHE[key] = _with_aliases(bank)
-    return copy.deepcopy(_BANK_CACHE[key])
+    return _BANK_CACHE[key]
 
 
 def topics_by_level(language: str) -> dict[str, list[str]]:
@@ -89,31 +110,31 @@ def conversation_ladder(language: str) -> dict[str, list[dict[str, Any]]]:
 def topic_lesson(language: str, level: str, topic: str) -> dict[str, Any] | None:
     key = _language_key(language)
     topic_key = str(topic)
-    bank = lesson_bank(key)
+    bank = lesson_topics(key)
     if topic_key in bank:
-        return bank[topic_key]
+        return lesson_topic(key, topic_key)
 
     alias = _ALIASES.get(topic_key)
     if alias and alias in bank:
-        return bank[alias]
+        return lesson_topic(key, alias)
 
     raw = _load_language(key)
     level_details = raw.get("levels", {}).get(level, {})
     default_topic = level_details.get("default_topic") if isinstance(level_details, dict) else None
     if default_topic and default_topic in bank:
-        return bank[str(default_topic)]
+        return lesson_topic(key, str(default_topic))
 
     generic = raw.get("generic")
     if isinstance(generic, dict):
         return _topic_to_lesson(generic)
 
     if key != "spanish":
-        spanish_bank = lesson_bank("Spanish")
+        spanish_bank = lesson_topics("Spanish")
         if topic_key in spanish_bank:
-            return spanish_bank[topic_key]
+            return lesson_topic("Spanish", topic_key)
         alias = _ALIASES.get(topic_key)
         if alias and alias in spanish_bank:
-            return spanish_bank[alias]
+            return lesson_topic("Spanish", alias)
     return None
 
 

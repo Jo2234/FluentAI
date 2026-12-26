@@ -31,8 +31,6 @@ from fluent_ai.conversation import (
     visual_reply_options,
 )
 from fluent_ai.desktop_bridge import (
-    _load,
-    apply_conversation_turn_progress,
     conversation_end,
     conversation_reply,
     conversation_start,
@@ -708,6 +706,21 @@ class AgentTests(unittest.TestCase):
         self.assertIn(topic["topic"], memory["recent_topics"])
         self.assertEqual([event["type"] for event in language_state(updated_state)["history"][:2]], ["conversation_started", "learner_replied"])
 
+    def test_conversation_runner_skips_unused_reply_after_final_turn(self):
+        phases = []
+
+        def counting_tutor(topic, state, transcript, phase, fallback):
+            phases.append((phase, len(transcript)))
+            return fake_tutor_reply(topic, state, transcript, phase, fallback)
+
+        transcript, _state, _topic = run_conversation(
+            state=default_state("Spanish"), turns=3, mode="auto", video_on=False, video_object=None,
+            tutor_reply_fn=counting_tutor,
+        )
+        self.assertEqual(len(transcript), 3)
+        self.assertEqual(phases, [("opening", 0), ("follow_up", 1), ("follow_up", 2)])
+        self.assertTrue(all(turn.tutor_text for turn in transcript))
+
     def test_video_object_steers_beginner_conversation(self):
         state = default_state("Spanish")
 
@@ -983,6 +996,37 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(result["results"][1]["severity"], "high")
             self.assertIn("past-tense", result["results"][1]["feedback"])
             self.assertEqual(result["results"][2]["error_category"], "wrong_tense")
+
+    def test_desktop_bridge_skips_model_grading_for_exact_answer_key_matches(self):
+        lesson = {"language": "Spanish", "level": "A1", "topic": "past tense", "focus_skill": "conjugations",
+                  "difficulty": "steady", "minutes": 10, "reason": "Review."}
+        quiz = [
+            {"type": "multiple_choice", "skill": "vocabulary", "topic": "past tense",
+             "prompt": "What does mercado mean?", "answer": "market", "choices": ["market", "friend", "house"]},
+            {"type": "fill_blank", "skill": "conjugations", "topic": "past tense",
+             "prompt": "Fill in the blank: Ayer ___ al mercado.", "answer": "fui", "acceptable_answers": ["fui"]},
+            {"type": "fill_blank", "skill": "grammar", "topic": "past tense",
+             "prompt": "Fill in the blank: El mercado ___ cerca.", "answer": "está", "acceptable_answers": ["está"]},
+            {"type": "open_ended", "skill": "conjugations", "topic": "past tense",
+             "prompt": "Write one past-tense sentence.", "answer": "Ayer fui al mercado.", "keywords": ["ayer", "fui"]},
+        ]
+        cases = [
+            # Case/punctuation-only differences are settled locally; a missing accent still gets model feedback.
+            (["market", " Fui! ", "esta", "Yo voy al mercado"], 1, [2, 3]),
+            (["market", "fui", "está", "Ayer fui al mercado."], 0, []),
+        ]
+        for answers, expected_calls, expected_indexes in cases:
+            OpenAIGradingProvider.calls = 0
+            OpenAIGradingProvider.seen_items = []
+            with self.subTest(answers=answers), TemporaryDirectory() as tmpdir, \
+                    patch("fluent_ai.desktop_bridge.OpenAIProvider", OpenAIGradingProvider):
+                result = lesson_submit({"state_path": str(Path(tmpdir) / "progress.json"), "language": "Spanish",
+                                        "lesson": lesson, "quiz": quiz, "answers": answers})
+                self.assertTrue(result["ok"])
+                self.assertEqual(OpenAIGradingProvider.calls, expected_calls)
+                self.assertEqual([item["index"] for item in OpenAIGradingProvider.seen_items], expected_indexes)
+                self.assertTrue(result["results"][1]["correct"])
+                self.assertIsNone(result["results"][1]["error_category"])
 
     def test_desktop_bridge_partial_openai_grading_falls_back_per_item(self):
         PartialOpenAIGradingProvider.calls = 0
@@ -1308,28 +1352,6 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(persisted["active_language"], "Spanish")
             self.assertEqual(set(persisted["languages"]), {"Spanish", "French"})
             self.assertEqual(persisted["languages"]["Spanish"]["profile"]["xp"], 500)
-
-    def test_bridge_turn_progress_delegates_to_shared_conversation_helper(self):
-        state = default_state("Spanish")
-        topic = {"topic": "introductions", "complexity": "beginner"}
-        turn = {
-            "turn_number": 1,
-            "tutor_text": "Hola",
-            "learner_text": "No se",
-            "topic": "introductions",
-            "complexity": "beginner",
-            "video_on": False,
-            "video_object": None,
-            "score": 0.2,
-            "feedback": "Try again.",
-            "correction": "Me llamo Ana.",
-        }
-
-        apply_conversation_turn_progress(state, topic, turn, is_first_turn=True)
-
-        types = [event["type"] for event in language_state(state)["history"]]
-        self.assertEqual(types[:2], ["conversation_started", "learner_replied"])
-        self.assertTrue(language_state(state)["mistake_memory"])
 
     def test_post_call_summary_fields_persistence_and_cap(self):
         state = default_state("Spanish")

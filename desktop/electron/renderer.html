@@ -1808,6 +1808,27 @@
     }
 
     header { background: rgba(9,10,15,0.78); }
+
+    /* Live camera frames force every blurred layer to re-composite each frame (~2x GPU).
+       While a video call is live, drop the blur; panes sit over the static page gradient so
+       they look the same, and the overlay on the moving video gets a denser fill instead. */
+    body.video-call-live header,
+    body.video-call-live .pane,
+    body.video-call-live .control-dock,
+    body.video-call-live .section-block,
+    body.video-call-live .question,
+    body.video-call-live .insight-card,
+    body.video-call-live .text-fallback,
+    body.video-call-live .agent-log-panel,
+    body.video-call-live .profile-box,
+    body.video-call-live .vocab-list li,
+    body.video-call-live .result-list li,
+    body.video-call-live .example-list li,
+    body.video-call-live .choice,
+    body.video-call-live .call-center .video-overlay {
+      backdrop-filter: none;
+    }
+    body.video-call-live .call-center .video-overlay { background: rgba(16, 24, 32, 0.84); }
     .brand-mark,
     .header-tab.active,
     button,
@@ -2545,6 +2566,7 @@
       realtimePeer: null,
       realtimeChannel: null,
       realtimeSecretExpiresAt: null,
+      realtimeBaseInstructions: "",
       realtimeRefreshTimer: null,
       realtimeRefreshInFlight: false,
       remoteAudio: null,
@@ -2766,11 +2788,29 @@
       return p;
     }
 
+    // One text node per log line, appended incrementally and capped, so each call is O(lines added)
+    // instead of rewriting the whole ever-growing log.
+    const AGENT_LOG_PLACEHOLDER = "Agent logs will appear here.";
+    const AGENT_LOG_MAX_LINES = 500;
+
     function appendLogs(logs) {
       if (!logs || !logs.length) return;
-      const previous = els.agentLogs.textContent === "Agent logs will appear here." ? "" : els.agentLogs.textContent + "\n";
-      els.agentLogs.textContent = previous + logs.join("\n");
-      els.agentLogs.scrollTop = els.agentLogs.scrollHeight;
+      const box = els.agentLogs;
+      const first = box.firstChild;
+      if (first && box.childNodes.length === 1 && first.nodeValue === AGENT_LOG_PLACEHOLDER) first.remove();
+      const fragment = document.createDocumentFragment();
+      let empty = !box.firstChild;
+      for (const line of logs) {
+        fragment.append(document.createTextNode(`${empty ? "" : "\n"}${line == null ? "" : line}`));
+        empty = false;
+      }
+      box.append(fragment);
+      const excess = box.childNodes.length - AGENT_LOG_MAX_LINES;
+      if (excess > 0) {
+        for (let i = 0; i < excess; i++) box.firstChild.remove();
+        box.firstChild.nodeValue = box.firstChild.nodeValue.slice(1); // new head keeps no leading "\n"
+      }
+      box.scrollTop = box.scrollHeight;
     }
 
     function syncAgentLogPanel() {
@@ -3067,7 +3107,6 @@
       }
       if (!result || !result.ok) {
         if (result && result.error) showError(result.error);
-        await refreshStatus(true);
         await loadHomeSummary();
         setMode("home");
         return;
@@ -3081,7 +3120,6 @@
       if (result.profile && result.profile.language) {
         renderProfile(result.profile);
       }
-      await refreshStatus(true);
       await loadHomeSummary();
       setMode("home");
     }
@@ -3303,7 +3341,7 @@
       state.onboarding.open = false;
       if (result && result.profile) renderProfile(result.profile);
       if (result && result.logs) appendLogs(result.logs);
-      refreshStatus(true).then(loadHomeSummary).then(() => setMode("home"));
+      loadHomeSummary().then(() => setMode("home"));
       if (state.onboarding.previousFocus && state.onboarding.previousFocus.focus) {
         state.onboarding.previousFocus.focus();
       }
@@ -3496,6 +3534,11 @@
     }
 
     function realtimeTutorInstruction(context) {
+      // Prefer the server-built session instructions (level, weak topics, goal) so
+      // per-response and camera updates extend them instead of replacing them.
+      if (state.realtimeBaseInstructions) {
+        return context ? `${state.realtimeBaseInstructions} ${context}` : state.realtimeBaseInstructions;
+      }
       const base = [
         `You are FluentAI, a warm live ${currentLanguage()} tutor.`,
         "Do not interrupt the learner. Wait for a real pause of about 2.5 seconds before responding.",
@@ -3618,6 +3661,7 @@
       if (identity !== state.realtimeIdentity || state.deletingMemory) throw new Error("Call was canceled.");
       renderProfile(secret.profile);
       appendLogs(secret.logs);
+      state.realtimeBaseInstructions = typeof secret.instructions === "string" ? secret.instructions : "";
       return secret;
     }
 
@@ -3761,6 +3805,7 @@
       state.callActive = false;
       state.muted = false;
       state.realtimeSecretExpiresAt = null;
+      state.realtimeBaseInstructions = "";
     }
 
     async function startRealtimeCall() {
@@ -3882,7 +3927,9 @@
       const now = Date.now();
       if (reason === "loop" && state.lastVisionFrameHash && now - state.lastVisionAt < 30000 &&
           !cameraFrameChanged(state.lastVisionFrameHash, frame.sample)) return { skipped: true };
-      const result = await window.fluentAI.analyzeCameraFrame(bridgePayload({ image: frame.image }));
+      const image = frame.image;
+      if (!image) return { ok: false, error: "Camera frame was not ready yet." };
+      const result = await window.fluentAI.analyzeCameraFrame(bridgePayload({ image }));
       // Failed requests remain retryable; cache only successful analysis from this camera.
       if (sequence === state.visionSequence && result && result.ok) {
         state.lastVisionFrameHash = frame.sample;
@@ -3957,6 +4004,7 @@
             sendRealtimeEvent({
               type: "session.update",
               session: {
+                type: "realtime",
                 instructions: realtimeTutorInstruction(
                   `Use this latest camera context naturally on the learner's next turn: ${visualContextText()}. Do not speak immediately just because the camera context changed.`
                 )
@@ -3993,10 +4041,9 @@
     }
 
     function visionSignature(vision) {
-      return [
-        vision.summary || "",
-        vision.primary_object || "",
-      ].join("|").toLowerCase().replace(/\s+/g, " ").trim();
+      // Key on the object, not the free-text summary: rewording the same scene
+      // must not resend the tutor's session instructions.
+      return String(vision.primary_object || vision.summary || "").toLowerCase().replace(/\s+/g, " ").trim();
     }
 
     function shouldIgnoreSyntheticVision(vision) {
@@ -4026,20 +4073,39 @@
         });
       }
       if (video !== state.cameraVideo || !video.videoWidth || !video.videoHeight) return null;
-      const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
-      const canvas = state.cameraCanvas || (state.cameraCanvas = document.createElement("canvas"));
-      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-      const context = canvas.getContext("2d");
-      if (!context) return null;
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const sampleCanvas = state.cameraSampleCanvas || (state.cameraSampleCanvas = document.createElement("canvas"));
-      sampleCanvas.width = 32;
-      sampleCanvas.height = 24;
+      if (sampleCanvas.width !== 32 || sampleCanvas.height !== 24) {
+        sampleCanvas.width = 32;
+        sampleCanvas.height = 24;
+      }
       const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
       if (!sampleContext) return null;
-      sampleContext.drawImage(canvas, 0, 0, 32, 24);
-      return { image: canvas.toDataURL("image/jpeg", 0.72), sample: sampleContext.getImageData(0, 0, 32, 24).data };
+      sampleContext.drawImage(video, 0, 0, 32, 24);
+      const sample = sampleContext.getImageData(0, 0, 32, 24).data;
+      let image;
+      // The loop skips most frames as unchanged, so JPEG-encode only when the image is read.
+      return {
+        sample,
+        get image() {
+          if (image === undefined) image = encodeCameraFrame(video);
+          return image;
+        }
+      };
+    }
+
+    function encodeCameraFrame(video) {
+      const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+      const width = Math.max(1, Math.round(video.videoWidth * scale));
+      const height = Math.max(1, Math.round(video.videoHeight * scale));
+      const canvas = state.cameraCanvas || (state.cameraCanvas = document.createElement("canvas"));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      const context = canvas.getContext("2d");
+      if (!context) return null;
+      context.drawImage(video, 0, 0, width, height);
+      return canvas.toDataURL("image/jpeg", 0.72);
     }
 
     function visualContextText() {
@@ -4149,6 +4215,7 @@
       if (!state.localMediaStream) return;
       state.localMediaStream.getTracks().forEach((track) => track.stop());
       state.localMediaStream = null;
+      document.body.classList.remove("video-call-live");
     }
 
     function renderCallMedia() {
@@ -4157,6 +4224,7 @@
       const context = visualContextText();
       const contextLabel = context || "OpenAI will keep checking the live camera while video is on.";
       const hasVideo = state.localMediaStream && state.localMediaStream.getVideoTracks().length > 0;
+      document.body.classList.toggle("video-call-live", Boolean(hasVideo));
       const audioTrack = state.localMediaStream ? state.localMediaStream.getAudioTracks()[0] : null;
       const contextTitle = els.videoContextCard.querySelector("strong");
       if (contextTitle) contextTitle.textContent = wantsVideo ? "OpenAI vision" : "Voice call";
@@ -4576,6 +4644,13 @@
       renderMemoryInspector(result);
     }
 
+    const MEMORY_TABLE_ROWS = 10;
+
+    // Tables show only the first rows, so format just those; "Show JSON" keeps the full payload.
+    function shownRows(items) {
+      return (items || []).slice(0, MEMORY_TABLE_ROWS);
+    }
+
     function renderMemoryInspector(memory) {
       els.memoryInspectorContent.replaceChildren(
         memorySection("Profile", [
@@ -4583,23 +4658,23 @@
           ["Level", memory.profile && memory.profile.current_level],
           ["Goal", memory.profile && (memory.profile.first_practice_goal || (memory.profile.learning_goals || [])[0])],
         ]),
-        memoryTableSection("Skills", ["Skill", "Score", "Trend"], (memory.skills || []).map((item) => [
+        memoryTableSection("Skills", ["Skill", "Score", "Trend"], shownRows(memory.skills).map((item) => [
           item.name,
           percent(item.score),
           item.trend || "flat",
         ])),
-        memoryTableSection("Topic mastery", ["Topic", "Recognition", "Recall", "Speaking"], (memory.topic_mastery || []).map((item) => [
+        memoryTableSection("Topic mastery", ["Topic", "Recognition", "Recall", "Speaking"], shownRows(memory.topic_mastery).map((item) => [
           item.topic,
           percent(item.recognition),
           percent(item.recall),
           percent(item.spoken_use),
         ])),
-        memoryTableSection("Mistakes", ["Incorrect", "Corrected", "Topic"], (memory.mistakes || []).map((item) => [
+        memoryTableSection("Mistakes", ["Incorrect", "Corrected", "Topic"], shownRows(memory.mistakes).map((item) => [
           item.incorrect_form || "",
           item.corrected_form || "",
           item.topic || "",
         ])),
-        memoryTableSection("Review queue", ["Target", "Skill", "Due"], (memory.review_queue || []).map((item) => [
+        memoryTableSection("Review queue", ["Target", "Skill", "Due"], shownRows(memory.review_queue).map((item) => [
           item.target || "",
           item.skill || "",
           item.due_at ? formatDueDate(item.due_at) : "",
@@ -4648,7 +4723,7 @@
       headings.forEach((heading) => headRow.append(text("th", heading)));
       thead.append(headRow);
       const tbody = document.createElement("tbody");
-      rows.slice(0, 10).forEach((row) => {
+      rows.slice(0, MEMORY_TABLE_ROWS).forEach((row) => {
         const tr = document.createElement("tr");
         row.forEach((cell) => tr.append(text("td", cell == null || cell === "" ? "none" : String(cell))));
         tbody.append(tr);
@@ -4687,6 +4762,7 @@
         showError(result.error || "Language reset canceled.");
         return;
       }
+      clearPhraseAudioCache();
       if (result.profile) renderProfile(result.profile);
       await loadHomeSummary();
       if (els.memoryInspectorPanel.open) renderMemoryInspector(result.memory);
@@ -4706,6 +4782,7 @@
         state.phraseAudioElement.src = "";
         state.phraseAudioElement = null;
       }
+      clearPhraseAudioCache();
       for (const canvas of [state.cameraCanvas, state.cameraSampleCanvas]) {
         if (canvas) { canvas.width = 0; canvas.height = 0; }
       }
@@ -4954,23 +5031,63 @@
       return button;
     }
 
+    // Session replay cache: data URLs of successful phrase_audio results only (LRU-bounded), so a
+    // replay skips the bridge round trip. Keyed by language, memory generation and normalized phrase;
+    // voice is a stored preference no renderer flow changes. Cleared on language switch/reset/delete.
+    const PHRASE_AUDIO_CACHE_LIMIT = 40;
+    const phraseAudioCache = new Map();
+
+    function phraseAudioCacheKey(language, phrase) {
+      const generation = (state.profile && state.profile.memory_generation) || "";
+      return JSON.stringify([language, generation, phrase]);
+    }
+
+    function rememberPhraseAudio(key, src) {
+      phraseAudioCache.delete(key);
+      phraseAudioCache.set(key, src);
+      while (phraseAudioCache.size > PHRASE_AUDIO_CACHE_LIMIT) {
+        phraseAudioCache.delete(phraseAudioCache.keys().next().value);
+      }
+    }
+
+    function clearPhraseAudioCache() {
+      phraseAudioCache.clear();
+    }
+
     async function playPhraseAudio(phrase, button) {
       const generation = state.uiGeneration;
-      const cleaned = String(phrase || "").trim();
+      const cleaned = String(phrase || "").trim().split(/\s+/).join(" ");
       if (!cleaned) return;
+      const language = currentLanguage();
+      const cacheKey = phraseAudioCacheKey(language, cleaned);
+      const cachedSrc = phraseAudioCache.get(cacheKey);
+      if (cachedSrc) {
+        rememberPhraseAudio(cacheKey, cachedSrc);
+        try {
+          state.phraseAudioElement = new Audio(cachedSrc);
+          await state.phraseAudioElement.play();
+          appendLogs([`[Phrase Audio Agent] Replayed ${language} phrase audio from this session's memory.`]);
+        } catch (error) {
+          phraseAudioCache.delete(cacheKey);
+          showError((error && error.message) || "Could not play this phrase.");
+        }
+        return;
+      }
       const original = button.textContent;
       button.disabled = true;
       button.textContent = "Loading";
       try {
         const result = await window.fluentAI.phraseAudio(bridgePayload({
           phrase: cleaned,
-          language: currentLanguage()
+          language
         }));
         if (generation !== state.uiGeneration) return;
         if (!result || !result.ok || !result.audio_base64) {
           throw new Error((result && result.error) || "Could not generate phrase audio.");
         }
-        state.phraseAudioElement = new Audio(`data:${result.mime_type || "audio/mpeg"};base64,${result.audio_base64}`);
+        const src = `data:${result.mime_type || "audio/mpeg"};base64,${result.audio_base64}`;
+        rememberPhraseAudio(cacheKey, src);
+        state.phraseAudioElement = new Audio(src);
         await state.phraseAudioElement.play();
         appendLogs(result.logs || []);
       } catch (error) {
@@ -5383,6 +5500,7 @@
       if (!(await endRealtimeCall())) return;
       state.uiGeneration += 1;
       els.languageSelect.value = requestedLanguage;
+      clearPhraseAudioCache();
       queueLessonCheckpoint.cancel();
       state.lessonSession = null;
       state.conversationSession = null;
@@ -5398,7 +5516,6 @@
       updateLanguageCopy();
       renderChat();
       setBusy(false, `Switched to ${currentLanguage()}.`);
-      await refreshStatus(true);
       await loadHomeSummary();
       setMode("home");
     });

@@ -12,7 +12,12 @@
 | `desktop/electron/` | Electron main/preload processes and shared browser/desktop renderer |
 | `fluent_ai/state.py` | Versioned local JSON state, migrations, transactions, and reset boundaries |
 
-Electron invokes a Python bridge process per command in development and a bundled bridge executable when packaged. The web UI uses HTTP bridge endpoints. The CLI uses the same core lesson, conversation, provider, and state modules. The obsolete Tk launcher has been retired.
+Electron runs the Python bridge (`python -m fluent_ai.desktop_bridge` in development, the bundled executable when packaged) in two ways:
+
+- **Persistent (`serve`):** one long-lived child, started at app ready, answers an allowlist of light, local-only commands (onboarding/status/home reads, memory inspect, lesson/call checkpoint save and discard) over newline-delimited JSON. The allowlist is `SERVE_COMMANDS` in `desktop_bridge.py`, mirrored in `desktop/electron/bridge_client.js`. Requests carry the current OpenAI key; `os.environ` (including `.env` values) is restored after each request. Command stdout is redirected to stderr, so it cannot corrupt the protocol. Writes use the same cross-process locks as spawned commands.
+- **Spawn per call:** everything that can call a model or the network (lesson, placement, conversation, audio, Realtime, vision, key validation), destructive memory controls, and any light call whose server failed. A spawn error, exit, malformed line, or 10 s timeout kills the server and falls back for that call; three failures disable it for the session. `FLUENTAI_PERSISTENT_BRIDGE=0` opts out. The server stops on `will-quit` and exits when stdin closes.
+
+The web UI uses HTTP bridge endpoints. The CLI uses the same core lesson, conversation, provider, and state modules. The obsolete Tk launcher has been retired.
 
 ## Local web security
 
@@ -59,6 +64,8 @@ OpenAI can grade free answers and conversation turns; malformed grading output f
 ## Durability
 
 State updates use cross-process locks, short reload/apply transactions, and atomic file replacement. Revisions reject stale snapshots. Memory generations invalidate sessions after delete-all. Lesson submission and voice completion carry stable session IDs so retries reuse committed results rather than award progress twice.
+
+Progress is written as compact one-line UTF-8 JSON; older indented files still load and become compact on the next write. Within one process, `load_state` keeps one parsed snapshot keyed by the exact file bytes and language, so repeat loads of an unchanged file skip re-parsing and always return an independent copy. Any byte change, including another process's write, forces a fresh parse.
 
 Lesson and call checkpoints live beside progress under `sessions/`. The renderer captures a call's language and uses a shared retryable finalizer for navigation, language changes, and window close. Failed saves remain available for retry. Corrupt progress is backed up before recovery; [delete-all](ONBOARDING_HOME_DESIGN.md) also clears managed recovery artifacts.
 

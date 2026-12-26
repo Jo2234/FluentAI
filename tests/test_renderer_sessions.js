@@ -1,35 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
-const path = require('node:path');
-const { randomUUID } = require('node:crypto');
-const html = fs.readFileSync(path.join(__dirname, '../desktop/electron/renderer.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-// Compile the entire shipped inline script; exercise its functions with only browser/provider edges mocked.
-new vm.Script(script);
-function deferred() { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; }
-function harness() {
-  const elements = new Map();
-  const node = () => ({ listeners: {}, value: '', disabled: false, textContent: '', style: {}, classList: { toggle() {}, add() {}, remove() {} }, replaceChildren() {}, append() {}, prepend() {}, addEventListener(type, fn) { this.listeners[type] = fn; }, querySelector() { return null; }, pause() {}, play() { return Promise.resolve(); }, focus() {} });
-  const document = { getElementById(id) { if (!elements.has(id)) elements.set(id, node()); return elements.get(id); }, createElement: node, querySelector() { return elements.get('submit'); }, addEventListener() {} };
-  const timers = new Map(); let timerId = 0;
-  const window = { listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, close() {}, fluentAI: {}, setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }, setInterval() {}, clearInterval() {}, prompt() { return 'DELETE ALL MEMORY'; } };
-  const context = vm.createContext({ window, document, crypto: { randomUUID }, console, Date, setTimeout, clearTimeout, Uint8ClampedArray, navigator: {} });
-  const body = script.slice(0, script.lastIndexOf('    updateVideoPreview();\n    syncAgentLogPanel();'));
-  vm.runInContext(body + `\n globalThis.api = { state, els, setMode, endRealtimeCall, submitQuiz, deleteAllMemory, analyzeVisionInBackground, analyzeCurrentCameraFrame, cameraFrameChanged, resetVisionCapture, queueCallCheckpoint, queueLessonCheckpoint, startRealtimeCall, startLesson, startConversation, capturedCallPayload };\nrenderCallMedia = renderChat = appendLogs = showError = () => {};\nrenderProfile = p => { state.profile = p; };\nloadHomeSummary = initOnboarding = refreshStatus = async () => {};\nupdateLanguageCopy = () => {};\nrenderQuizResults = () => {};\nlessonAnswers = () => ['hola'];`, context);
-  const api = context.api;
-  api.state.profile = { language: 'Spanish', memory_generation: 'epoch-1' };
-  api.els.languageSelect.value = 'Spanish';
-  elements.set('submit', node());
-  return { ...api, context, bridge: window.fluentAI, timers, elements, window };
-}
-function live(h) {
-  h.state.mode = 'conversation'; h.state.callActive = true;
-  h.state.realtimeIdentity = Object.freeze({ session_id: 'call-1', language: 'Spanish', memory_generation: 'epoch-1' });
-  h.state.realtimeTurns = [{ learner_text: 'hola', tutor_text: 'hi' }];
-  h.state.realtimeTopic = { topic: 'greetings' };
-}
+const { harness, live, deferred, script } = require('./renderer_harness');
 async function run() {
   {
     const h = harness(); live(h); const pending = deferred(); const calls = [];
@@ -116,6 +88,17 @@ async function run() {
     h.resetVisionCapture(); await h.analyzeVisionInBackground('loop'); assert.equal(analyses, 5, 'new camera resets cache');
   }
   {
+    const h = harness(); let encodes = 0; let analyses = 0;
+    const sample = new Uint8ClampedArray(32 * 24 * 4).fill(100);
+    h.context.makeFrame = () => ({ sample, get image() { encodes++; return 'mock-jpeg'; } });
+    vm.runInContext('captureCameraFrame = async () => makeFrame();', h.context);
+    h.state.localMediaStream = { getVideoTracks: () => [{}] };
+    h.bridge.analyzeCameraFrame = async () => { analyses++; return { ok: true, summary: 'apple' }; };
+    await h.analyzeVisionInBackground('connected');
+    for (let i = 0; i < 5; i++) await h.analyzeVisionInBackground('loop');
+    assert.equal(analyses, 1); assert.equal(encodes, 1, 'unchanged loop frames are never JPEG-encoded');
+  }
+  {
     const h = harness(); const old = deferred(); const latest = deferred(); let calls = 0;
     h.context.frame = { image: 'mock', sample: new Uint8ClampedArray(8) };
     vm.runInContext('captureCameraFrame = async () => frame;', h.context);
@@ -169,6 +152,92 @@ async function run() {
     localized.fill(220, 0, 4 * 24);
     assert.equal(h.cameraFrameChanged(original, localized), true, 'localized object changes trigger analysis');
   }
-  console.log('Renderer session/privacy/camera regressions passed (11 scenarios).');
+  {
+    const h = harness(); const sent = []; const played = []; let reply = { ok: false, error: 'offline' };
+    h.context.Audio = class { constructor(src) { this.src = src; } play() { played.push(this.src); return Promise.resolve(); } pause() {} };
+    h.bridge.phraseAudio = async p => { sent.push(p); return reply; };
+    const play = vm.runInContext('playPhraseAudio', h.context); const button = { textContent: 'Listen', disabled: false };
+    await play('Me gusta la manzana', button);
+    assert.equal(sent.length, 1); assert.equal(played.length, 0); assert.equal(button.textContent, 'Listen');
+    reply = { ok: true, mime_type: 'audio/mpeg', audio_base64: 'QUJD' };
+    await play('Me gusta la manzana', button);
+    assert.equal(sent.length, 2, 'failed phrase audio is not cached');
+    await play('  Me gusta   la manzana ', button); await play('Me gusta la manzana', button);
+    assert.equal(sent.length, 2, 'replays of the same phrase skip IPC');
+    assert.deepEqual(played, Array(3).fill('data:audio/mpeg;base64,QUJD'));
+    await play('Hola', button); assert.equal(sent.length, 3, 'a different phrase calls the bridge');
+    assert.equal(sent[2].phrase, 'Hola'); assert.equal(sent[2].language, 'Spanish');
+    h.els.languageSelect.value = 'French'; await play('Hola', button);
+    assert.equal(sent.length, 4, 'language is part of the cache key');
+    h.state.profile.memory_generation = 'epoch-2'; await play('Hola', button);
+    assert.equal(sent.length, 5, 'memory generation is part of the cache key');
+    for (let i = 0; i < 45; i++) await play(`frase ${i}`, button);
+    sent.length = 0; await play('frase 44', button); assert.equal(sent.length, 0);
+    await play('frase 0', button); assert.equal(sent.length, 1, 'cache is LRU-bounded');
+    h.bridge.memoryDeleteAll = async () => ({ ok: true, profile: { memory_generation: 'epoch-2' } });
+    await h.deleteAllMemory(); h.state.profile = { language: 'French', memory_generation: 'epoch-2' };
+    await play('frase 44', button); assert.equal(sent.length, 2, 'delete-all clears the replay cache');
+    // appendLogs runs against a minimal text-node DOM: incremental, ordered, capped, autoscrolled.
+    const source = script.match(/    const AGENT_LOG_PLACEHOLDER[\s\S]*?\n    function appendLogs[\s\S]*?\n    }\n/)[0];
+    const box = { childNodes: [], scrollTop: 0, scrollHeight: 0, get firstChild() { return this.childNodes[0] || null; },
+      get textContent() { return this.childNodes.map(n => n.nodeValue).join(''); },
+      append(n) { for (const c of n.children || [n]) { c.remove = () => this.childNodes.splice(this.childNodes.indexOf(c), 1); this.childNodes.push(c); } this.scrollHeight = this.childNodes.length * 10; } };
+    box.append({ nodeValue: 'Agent logs will appear here.' });
+    const ctx = vm.createContext({ els: { agentLogs: box }, document: { createTextNode: nodeValue => ({ nodeValue }), createDocumentFragment: () => ({ children: [], append(n) { this.children.push(n); } }) } });
+    vm.runInContext(source + '\nglobalThis.appendLogs = appendLogs;', ctx);
+    ctx.appendLogs(['one', 'two']); ctx.appendLogs([]); ctx.appendLogs(['three']);
+    assert.equal(box.textContent, 'one\ntwo\nthree', 'placeholder is replaced and order is kept');
+    assert.equal(box.scrollTop, box.scrollHeight, 'log box autoscrolls');
+    for (let i = 0; i < 300; i++) ctx.appendLogs([`a${i}`, `b${i}`]);
+    const lines = box.textContent.split('\n');
+    assert.equal(lines.length, 500, 'retained lines are capped'); assert.equal(lines[0], 'a50'); assert.equal(lines[499], 'b299');
+    box.childNodes = []; ctx.appendLogs(['fresh']); assert.equal(box.textContent, 'fresh', 'cleared log starts without a blank line');
+  }
+  {
+    // Memory tables format only the 10 displayed rows, in payload order; JSON view keeps everything.
+    const h = harness();
+    const el = tag => { const n = { tag, children: [], textContent: '', className: '', classList: { toggle() {} }, append(...c) { n.children.push(...c); } }; return n; };
+    h.context.document.createElement = el;
+    h.context.document.createTextNode = value => ({ textContent: value });
+    let shown = [];
+    h.els.memoryInspectorContent.replaceChildren = (...sections) => { shown = sections; };
+    vm.runInContext('globalThis.fmtCalls = 0; const realFormatDueDate = formatDueDate; formatDueDate = v => { globalThis.fmtCalls++; return realFormatDueDate(v); };', h.context);
+    const due = i => new Date(Date.UTC(2026, 0, 1 + i, 12)).toISOString();
+    const memory = {
+      review_queue: Array.from({ length: 25 }, (_, i) => ({ target: `word${i}`, skill: 'vocabulary', due_at: due(i) })),
+      mistakes: Array.from({ length: 25 }, (_, i) => ({ incorrect_form: `bad${i}`, corrected_form: `good${i}`, topic: 'food' })),
+      skills: Array.from({ length: 12 }, (_, i) => ({ name: `skill${i}`, score: 0.5 })),
+    };
+    h.renderMemoryInspector(memory);
+    const rows = title => {
+      const section = shown.find(s => s.children[0] && s.children[0].textContent === title);
+      const tbody = section.children[1].children[1];
+      return tbody.children.map(tr => tr.children.map(td => td.textContent));
+    };
+    const fmt = v => new Date(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    assert.deepEqual(rows('Review queue'), memory.review_queue.slice(0, 10).map(i => [i.target, i.skill, fmt(i.due_at)]));
+    assert.deepEqual(rows('Mistakes'), memory.mistakes.slice(0, 10).map(i => [i.incorrect_form, i.corrected_form, i.topic]));
+    assert.deepEqual(rows('Skills').map(r => r[0]), memory.skills.slice(0, 10).map(i => i.name));
+    assert.equal(h.context.fmtCalls, 10, 'only displayed due dates are formatted');
+    assert.equal(JSON.parse(h.els.memoryJson.textContent).review_queue.length, 25, 'Show JSON keeps the full payload');
+  }
+  {
+    // Live video drops backdrop blur (GPU re-composition per frame); voice-only and ended calls keep it.
+    const h = harness();
+    const track = { label: 'cam', stop() {} };
+    h.els.video.value = 'on';
+    h.state.localMediaStream = { getVideoTracks: () => [track], getAudioTracks: () => [], getTracks: () => [track] };
+    h.renderCallMedia();
+    assert.equal(h.bodyClasses.has('video-call-live'), true, 'live camera marks the call');
+    h.stopLocalMedia();
+    assert.equal(h.bodyClasses.has('video-call-live'), false, 'stopping media restores blur');
+    h.state.localMediaStream = { getVideoTracks: () => [track], getAudioTracks: () => [], getTracks: () => [track] };
+    h.renderCallMedia();
+    h.els.video.value = 'off';
+    h.state.localMediaStream = { getVideoTracks: () => [], getAudioTracks: () => [], getTracks: () => [] };
+    h.renderCallMedia();
+    assert.equal(h.bodyClasses.has('video-call-live'), false, 'audio-only call keeps blur');
+  }
+  console.log('Renderer session/privacy/camera regressions passed (15 scenarios).');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

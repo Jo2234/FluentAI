@@ -128,13 +128,15 @@ def due_review_items(state: dict[str, Any], now: datetime | None = None) -> list
     if not isinstance(queue, dict):
         return due_items
 
+    bank = None  # Look up the language's topic set once per call, lazily.
     for key, item in queue.items():
         if not isinstance(item, dict):
             continue
         if item.get("item_type") and item.get("item_type") != "topic":
             continue
         topic = str(item.get("target") or item.get("topic") or key)
-        bank = _lesson_bank_for_language(active_language(state))
+        if bank is None:
+            bank = _lesson_bank_for_language(active_language(state))
         if topic not in bank and topic not in LESSON_BANK:
             continue
         due_at = _parse_due_at(item.get("due_at"))
@@ -489,8 +491,9 @@ def _pair_items(value: Any, fallback: list[tuple[str, str]]) -> list[tuple[str, 
     return pairs or fallback
 
 
-def _lesson_bank_for_language(language: str) -> dict[str, dict[str, Any]]:
-    return curriculum.lesson_bank(language)
+def _lesson_bank_for_language(language: str) -> frozenset[str]:
+    # Callers only test membership; avoid deep-copying the whole bank per call.
+    return curriculum.lesson_topics(language)
 
 
 def _generic_lesson_bank(language: str, topic: str) -> dict[str, Any]:

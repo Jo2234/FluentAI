@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import copy
 import hashlib
 import json
 import os
 import re
 import sys
+import unicodedata
 import uuid
 from functools import wraps
 from datetime import datetime, timedelta, timezone
@@ -68,6 +70,7 @@ DEFAULT_PROGRESS_PATH = Path("data/progress.json")
 MODEL_FAILURE_MESSAGE = "The tutor model timed out or failed. Your progress is safe — try again."
 CHECKPOINT_MAX_AGE = timedelta(hours=24)
 TTS_CACHE_LIMIT = 50
+NON_RETRYABLE_MODEL_ERRORS = ("AuthenticationError", "PermissionDeniedError", "RateLimitError")
 SUPPORTED_LANGUAGES = {
     "hindi": "Hindi",
     "spanish": "Spanish",
@@ -758,7 +761,9 @@ def conversation_reply(payload: dict[str, Any]) -> dict[str, Any]:
             f"[Fluency Evaluator Agent] Scored turn {turn_number}: {score:.2f}.",
             f"[Speaking Tutor Agent] Next prompt adapts to {topic['complexity']} complexity.",
             f"[Memory Agent] Saved conversation progress. Next goal: {memory['next_speaking_goal']}",
-        ] + (["[Conversation Orchestrator] Used recovery prompt after empty model response."] if recovery_used else []),
+        ]
+        + _network_logs(provider)
+        + (["[Conversation Orchestrator] Used recovery prompt after empty model response."] if recovery_used else []),
     }
 
 
@@ -850,6 +855,7 @@ def conversation_end(payload: dict[str, Any]) -> dict[str, Any]:
 
 def home_summary(payload: dict[str, Any]) -> dict[str, Any]:
     state = _load(payload)
+    provider = OpenAIProvider()
     language = active_language(state)
     data = language_state(state, language)
     due_reviews = due_review_items(state)
@@ -863,14 +869,18 @@ def home_summary(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "ok": True,
         "recovered": _was_recovered(state),
-        "profile": profile_for(state),
+        "profile": profile_for(state, provider),
         "today": today,
         "review_preview": _review_preview(state, due_reviews, due_mistakes),
         "recent_progress": _recent_progress(state),
         "speaking_confidence": _speaking_confidence_summary(state),
         "memory_counts": counts,
         "session_checkpoints": session_checkpoints(payload).get("checkpoints", {}),
-        "logs": _recovery_logs(state) + [log],
+        "logs": _recovery_logs(state) + [
+            "[Memory Agent] Loaded local learner profile.",
+            f"[OpenAI Model Agent] {provider.status()}",
+            log,
+        ],
     }
 
 
@@ -1166,12 +1176,16 @@ def _safe_tutor_reply(
     phase: str,
     fallback: str,
 ) -> tuple[str | None, bool]:
+    provider.last_error = None
     first = _tutor_reply(provider, payload, topic, state, transcript, phase, fallback)
     if first:
         return first, False
-    second = _tutor_reply(provider, payload, topic, state, transcript, phase, fallback)
-    if second:
-        return second, False
+    # Auth errors won't change on retry and the SDK already backs off on rate limits,
+    # so a second identical request would only double the learner's wait.
+    if not str(provider.last_error or "").startswith(NON_RETRYABLE_MODEL_ERRORS):
+        second = _tutor_reply(provider, payload, topic, state, transcript, phase, fallback)
+        if second:
+            return second, False
     cleaned = " ".join(str(fallback or "").strip().split())
     if cleaned:
         return cleaned[:500], True
@@ -1950,7 +1964,8 @@ def _tts_cache_dir(path: Path) -> Path:
 
 def _tts_cache_path(cache_dir: Path, language: str, phrase: str, voice: str) -> Path:
     key = json.dumps(
-        {"language": language, "phrase": phrase, "voice": voice},
+        # v2: input is the bare phrase (v1 clips also spoke a "<Language> phrase:" label).
+        {"language": language, "phrase": phrase, "voice": voice, "v": 2},
         sort_keys=True,
         ensure_ascii=True,
         separators=(",", ":"),
@@ -2056,8 +2071,13 @@ def _openai_required(state: dict[str, Any], provider: OpenAIProvider, message: s
         "ok": False,
         "error": message,
         "profile": profile_for(state, provider),
-        "logs": [f"[OpenAI Model Agent] {provider.status()}", f"[Orchestrator] {message}"],
+        "logs": [f"[OpenAI Model Agent] {provider.status()}"] + _network_logs(provider) + [f"[Orchestrator] {message}"],
     }
+
+
+def _network_logs(provider: Any) -> list[str]:
+    logs = getattr(provider, "network_logs", None)
+    return [str(line) for line in logs] if isinstance(logs, list) else []
 
 
 def _bounded_int(value: Any, low: int, high: int, default: int) -> int:
@@ -2097,6 +2117,21 @@ COMMANDS = {
 }
 
 
+def _answer_key_form(value: Any) -> str:
+    """Case/spacing/punctuation-insensitive but accent-sensitive, so 'esta' still differs from 'está'."""
+    text = unicodedata.normalize("NFC", str(value or "")).casefold()
+    text = "".join(char for char in text if not unicodedata.category(char).startswith("P"))
+    return " ".join(text.split())
+
+
+def _matches_answer_key(question: dict[str, Any], answer: str) -> bool:
+    actual = _answer_key_form(answer)
+    if not actual:
+        return False
+    accepted = question.get("acceptable_answers") or [question.get("answer")]
+    return any(actual == _answer_key_form(value) for value in accepted if value)
+
+
 def _apply_openai_quiz_grading(
     provider: OpenAIProvider,
     state: dict[str, Any],
@@ -2116,7 +2151,10 @@ def _apply_openai_quiz_grading(
             "answer": answers[index],
         }
         for index, question in enumerate(quiz)
-        if question.get("type") != "multiple_choice" and index < len(graded)
+        if question.get("type") != "multiple_choice"
+        and index < len(graded)
+        # An answer identical to the key (accents included) is already settled locally.
+        and not (graded[index].correct and _matches_answer_key(question, answers[index]))
     ]
     if not items:
         return graded
@@ -2154,10 +2192,116 @@ def _apply_openai_quiz_grading(
     return graded
 
 
+# Light, local-only commands the desktop shell may route through one long-lived
+# ``serve`` process. Each reads/writes local state under the same cross-process
+# locks as spawn-per-call and never calls a model or the network (provider
+# status only constructs the SDK client). Keep in sync with
+# desktop/electron/bridge_client.js PERSISTENT_COMMANDS.
+SERVE_COMMANDS = frozenset(
+    {
+        "onboarding_status",
+        "status",
+        "home_summary",
+        "session_checkpoints",
+        "memory_inspect",
+        "lesson_checkpoint",
+        "lesson_checkpoint_discard",
+        "call_checkpoint",
+        "call_checkpoint_discard",
+    }
+)
+
+
+def run_command(command: str, payload: Any) -> dict[str, Any]:
+    """Run one command with the same error shape as the spawn-per-call path."""
+    try:
+        return COMMANDS[command]({} if payload is None else payload)
+    except Exception as exc:  # pragma: no cover - defensive bridge boundary.
+        return {"ok": False, "error": f"{exc.__class__.__name__}: {exc}"}
+
+
+def _apply_request_env(env: Any) -> None:
+    if not isinstance(env, dict):
+        return
+    for key, value in env.items():
+        if not isinstance(key, str) or not key:
+            continue
+        if value is None or value == "":
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = str(value)
+
+
+def handle_serve_request(line: str) -> dict[str, Any]:
+    """Execute one serve-mode request line and return its response envelope.
+
+    ``{"id", "result"}`` mirrors what spawn-per-call would print. ``{"id", "error"}``
+    is a protocol refusal; the desktop client then falls back to spawning.
+    """
+    try:
+        request = json.loads(line)
+    except ValueError as exc:
+        return {"id": None, "error": f"Malformed request: {exc.__class__.__name__}"}
+    if not isinstance(request, dict):
+        return {"id": None, "error": "Malformed request: expected an object"}
+    request_id = request.get("id")
+    command = request.get("command")
+    if not isinstance(command, str) or command not in SERVE_COMMANDS:
+        return {"id": request_id, "error": f"Command is not served persistently: {command}"}
+
+    # Per-request env (e.g. a changed or removed OPENAI_API_KEY) and anything a
+    # command writes into os.environ (load_env_file reads .env) never outlive
+    # the request, matching a fresh process per call.
+    saved_env = os.environ.copy()
+    try:
+        _apply_request_env(request.get("env"))
+        # Stray prints must never reach the line protocol.
+        with contextlib.redirect_stdout(sys.stderr):
+            result = run_command(command, request.get("payload"))
+    finally:
+        if os.environ != saved_env:
+            os.environ.clear()
+            os.environ.update(saved_env)
+    return {"id": request_id, "result": result}
+
+
+def serve(stdin: Any = None, stdout: Any = None) -> int:
+    """Serve newline-delimited JSON requests serially until stdin closes."""
+    stdin = stdin if stdin is not None else sys.stdin
+    stdout = stdout if stdout is not None else sys.stdout
+    while True:
+        line = stdin.readline()
+        if not line:
+            return 0
+        if not line.strip():
+            continue
+        response = handle_serve_request(line)
+        try:
+            stdout.write(json.dumps(response, ensure_ascii=True) + "\n")
+            stdout.flush()
+        except (BrokenPipeError, OSError):
+            return 0
+
+
+def _serve_main() -> None:
+    # Keep a private handle on the real stdout for protocol lines, then point
+    # fd 1 and sys.stdout at stderr so stray Python or native writes cannot
+    # corrupt the protocol.
+    protocol = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8", buffering=1)
+    sys.stdout.flush()
+    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+    sys.stdout = sys.stderr
+    raise SystemExit(serve(sys.stdin, protocol))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="JSON bridge for the FluentAI desktop app.")
-    parser.add_argument("command", choices=sorted(COMMANDS))
+    parser.add_argument("command", choices=sorted([*COMMANDS, "serve"]))
     args = parser.parse_args()
+
+    if args.command == "serve":
+        _serve_main()
+        return
 
     try:
         raw_payload = sys.stdin.read().strip()

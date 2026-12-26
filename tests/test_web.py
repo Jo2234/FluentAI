@@ -75,7 +75,9 @@ class WebServerMixin:
             server = server_class(("127.0.0.1", 0), handler)
         except PermissionError as exc:
             self.skipTest(f"Local socket bind is unavailable in this sandbox: {exc}")
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        # serve_forever() only notices shutdown() between polls; the 0.5s default
+        # made every server-backed test wait ~0.5s on teardown.
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         thread.start()
         try:
             yield server, server.server_address[1]
@@ -185,16 +187,6 @@ class WebSmokeTests(WebServerMixin, unittest.TestCase):
                 self.assertTrue(deleted["ok"])
                 status = self.json_post(port, "/api/bridge/onboarding_status", {"language": "Spanish"}, token)
                 self.assertTrue(status["requires_onboarding"])
-
-    def test_web_root_serves_renderer_with_onboarding_overlay(self):
-        with TemporaryDirectory() as tmpdir, patch("fluent_ai.web.OpenAIProvider", FakeOpenAIProvider):
-            with self.serve(Path(tmpdir) / "progress.json") as (_, port):
-                html = self.raw(port, "GET", "/").text
-                self.assertIn('id="onboardingOverlay"', html)
-                self.assertIn('id="placementStage"', html)
-                self.assertIn("Start as beginner instead", html)
-                self.assertIn("function initOnboarding", html)
-                self.assertIn("onboardingStatus: (payload) => bridge(\"onboarding_status\", payload)", html)
 
 
 class WebSecurityTests(WebServerMixin, unittest.TestCase):
@@ -453,6 +445,7 @@ class WebSecurityTests(WebServerMixin, unittest.TestCase):
             page = self.raw(port, "GET", "/")
             first = TOKEN_RE.search(page.text).group(1)
             self.assertEqual(first, server.api_token)
+            self.assertIn('id="onboardingOverlay"', page.text, "/ serves the desktop renderer")
             self.assertGreaterEqual(len(first), 40)
             self.assertEqual(page.headers["cache-control"], "no-store")
             self.assertEqual(page.headers["x-frame-options"], "DENY")

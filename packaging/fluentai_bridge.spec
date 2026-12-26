@@ -1,5 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+import importlib.metadata
+import importlib.util
+import re
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_dynamic_libs, collect_submodules, copy_metadata
@@ -50,49 +53,56 @@ def keep_hidden_import(name):
     return not any(name == prefix or name.startswith(f"{prefix}.") for prefix in excluded_prefixes)
 
 
-# This is the installed OpenAI SDK dependency closure used by fluent_ai.openai_provider.
+def runtime_distributions(roots):
+    """Installed distributions reachable from roots through non-extra requirements.
+
+    Reading the closure from metadata keeps the bundle in step with whichever OpenAI SDK
+    is installed (openai 3.x swapped httpx for httpx2 and dropped distro and tqdm).
+    """
+    seen = {}
+    pending = list(roots)
+    while pending:
+        name = pending.pop()
+        key = re.sub(r"[-_.]+", "-", name).lower()
+        if key in seen:
+            continue
+        try:
+            dist = importlib.metadata.distribution(name)
+        except importlib.metadata.PackageNotFoundError:
+            continue
+        seen[key] = dist
+        for requirement in dist.requires or []:
+            if "extra" in requirement.partition(";")[2]:
+                continue
+            pending.append(re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", requirement).group(0))
+    return list(seen.values())
+
+
+def top_level_modules(dist):
+    names = (dist.read_text("top_level.txt") or "").split()
+    if not names:
+        for path in dist.files or []:
+            parts = path.parts
+            if len(parts) > 1 and parts[1] == "__init__.py":
+                names.append(parts[0])
+            elif len(parts) == 1 and path.suffix == ".py":
+                names.append(path.stem)
+    return sorted(set(names))
+
+
 # Optional OpenAI helper extras that require numpy/pandas/sounddevice are excluded below.
-add_collect_package("openai", submodule_filter=keep_hidden_import)
-
-for package in (
-    "anyio",
-    "distro",
-    "httpx",
-    "jiter",
-    "pydantic",
-    "sniffio",
-    "tqdm",
-    "idna",
-    "certifi",
-    "httpcore",
-    "annotated_types",
-    "pydantic_core",
-    "typing_inspection",
-    "h11",
-):
-    add_collect_all(package)
-
-hiddenimports.append("typing_extensions")
-
-for distribution in (
-    "openai",
-    "anyio",
-    "distro",
-    "httpx",
-    "jiter",
-    "pydantic",
-    "sniffio",
-    "tqdm",
-    "typing-extensions",
-    "idna",
-    "certifi",
-    "httpcore",
-    "annotated-types",
-    "pydantic-core",
-    "typing-inspection",
-    "h11",
-):
-    datas.extend(copy_metadata(distribution, recursive=False))
+for dist in runtime_distributions(["openai", "certifi"]):
+    for module in top_level_modules(dist):
+        spec = importlib.util.find_spec(module)
+        if spec is None:
+            continue
+        if spec.submodule_search_locations is None:
+            hiddenimports.append(module)
+        elif module == "openai":
+            add_collect_package(module, submodule_filter=keep_hidden_import)
+        else:
+            add_collect_all(module)
+    datas.extend(copy_metadata(dist.metadata["Name"], recursive=False))
 
 datas = list(dict.fromkeys(datas))
 binaries = list(dict.fromkeys(binaries))
