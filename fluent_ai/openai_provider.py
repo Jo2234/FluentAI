@@ -27,15 +27,20 @@ ALLOWED_QUIZ_ERROR_CATEGORIES = {
 ALLOWED_QUIZ_SEVERITIES = {"low", "medium", "high"}
 
 
-NATURAL_TURN_POLICY = """
-Natural conversation policy:
+VOICE_TURN_POLICY = """
 - Do not interrupt the learner. Treat short pauses, filler words, self-corrections, and thinking sounds as part of their turn.
 - Wait for a real pause of about 2.5 seconds before responding. If the learner sounds mid-sentence, keep listening.
 - If the learner is silent for several seconds after your question, give one short check-in such as "Take your time" or "¿Quieres una pista?". Do not monologue.
+""".strip()
+
+HELP_POLICY = """
 - If the learner says they did not understand, asks you to repeat, asks what something means, or falls back to English, respond in the language they used for that help request.
 - For English help, explain the meaning in English first, then offer one simple target-language phrase and gently invite them back into the target language.
 - After two failed attempts or repeated confusion, use more English scaffolding briefly, then continue in the target language when they are ready.
 """.strip()
+
+# Voice sessions need the pause/turn-taking rules; typed turns only need the help rules.
+NATURAL_TURN_POLICY = "Natural conversation policy:\n" + VOICE_TURN_POLICY + "\n" + HELP_POLICY
 
 
 class OpenAIProvider:
@@ -431,7 +436,8 @@ Product behavior:
 - If advanced, ask for opinions, reasons, tradeoffs, or examples.
 - If video context exists, use it naturally.
 - Be warm, conversational, and specific.
-- Natural turn policy: {NATURAL_TURN_POLICY}
+- Help policy:
+{HELP_POLICY}
 
 Video context:
 {json.dumps(visual, ensure_ascii=True)}
