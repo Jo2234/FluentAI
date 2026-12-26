@@ -17,7 +17,7 @@ function harness() {
   const window = { listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, close() {}, fluentAI: {}, setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }, setInterval() {}, clearInterval() {}, prompt() { return 'DELETE ALL MEMORY'; } };
   const context = vm.createContext({ window, document, crypto: { randomUUID }, console, Date, setTimeout, clearTimeout, Uint8ClampedArray, navigator: {} });
   const body = script.slice(0, script.lastIndexOf('    updateVideoPreview();\n    syncAgentLogPanel();'));
-  vm.runInContext(body + `\n globalThis.api = { state, els, setMode, endRealtimeCall, submitQuiz, deleteAllMemory, analyzeVisionInBackground, analyzeCurrentCameraFrame, cameraFrameChanged, resetVisionCapture, queueCallCheckpoint, queueLessonCheckpoint, startRealtimeCall, startLesson, startConversation, capturedCallPayload };\nrenderCallMedia = renderChat = appendLogs = showError = () => {};\nrenderProfile = p => { state.profile = p; };\nloadHomeSummary = initOnboarding = refreshStatus = async () => {};\nupdateLanguageCopy = () => {};\nrenderQuizResults = () => {};\nlessonAnswers = () => ['hola'];`, context);
+  vm.runInContext(body + `\n globalThis.api = { state, els, setMode, endRealtimeCall, submitQuiz, deleteAllMemory, analyzeVisionInBackground, analyzeCurrentCameraFrame, cameraFrameChanged, resetVisionCapture, queueCallCheckpoint, queueLessonCheckpoint, startRealtimeCall, startLesson, startConversation, capturedCallPayload, showError, clearError, setBusy };\nrenderCallMedia = renderChat = appendLogs = showError = () => {};\nrenderProfile = p => { state.profile = p; };\nloadHomeSummary = initOnboarding = refreshStatus = async () => {};\nupdateLanguageCopy = () => {};\nrenderQuizResults = () => {};\nlessonAnswers = () => ['hola'];`, context);
   const api = context.api;
   api.state.profile = { language: 'Spanish', memory_generation: 'epoch-1' };
   api.els.languageSelect.value = 'Spanish';
@@ -180,6 +180,27 @@ async function run() {
     localized.fill(220, 0, 4 * 24);
     assert.equal(h.cameraFrameChanged(original, localized), true, 'localized object changes trigger analysis');
   }
-  console.log('Renderer session/privacy/camera regressions passed (12 scenarios).');
+  {
+    const h = harness(); const hidden = new Set(['appError']);
+    h.els.appError.classList = { add(c) { if (c === 'hidden') hidden.add('appError'); }, remove(c) { if (c === 'hidden') hidden.delete('appError'); }, toggle() {} };
+    h.showError('Lesson failed: quota.');
+    assert.equal(h.els.appErrorText.textContent, 'Lesson failed: quota.');
+    assert.equal(hidden.has('appError'), false, 'errors render in the visible alert, not the hidden workspace head');
+    h.setBusy(false, 'Ready');
+    assert.equal(hidden.has('appError'), false, 'settling to Ready keeps the error on screen');
+    h.setBusy(true, 'Building lesson...');
+    assert.equal(hidden.has('appError'), true, 'starting a new action clears the old error');
+  }
+  {
+    const h = harness(); const shown = [];
+    vm.runInContext('block = (title, rows) => ({ title, rows });', h.context);
+    h.els.lessonContent.replaceChildren = node => shown.push(node);
+    h.bridge.startLesson = async () => ({ ok: false, error: 'OpenAI is unavailable.' });
+    await h.startLesson();
+    assert.deepEqual(shown.map(node => node.title), ['Working', "Lesson didn't start"], 'a failed lesson replaces the Working placeholder');
+    assert.equal(shown[1].rows[0], 'OpenAI is unavailable.');
+    assert.equal(h.state.busy, false);
+  }
+  console.log('Renderer session/privacy/camera regressions passed (14 scenarios).');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

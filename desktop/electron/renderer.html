@@ -622,6 +622,54 @@
       display: none !important;
     }
 
+    .app-status-stack {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 110;
+      display: grid;
+      justify-items: end;
+      gap: 8px;
+      max-width: min(420px, calc(100vw - 36px));
+      pointer-events: none;
+    }
+
+    .app-status {
+      margin: 0;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(17, 19, 27, 0.92);
+      padding: 6px 12px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .app-error {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      border: 1px solid var(--danger);
+      border-radius: 10px;
+      background: rgba(17, 19, 27, 0.96);
+      padding: 10px 12px;
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 750;
+      pointer-events: auto;
+    }
+
+    .app-error p {
+      margin: 0;
+      flex: 1;
+    }
+
+    .app-error button {
+      flex: none;
+      padding: 2px 8px;
+      font-size: 12px;
+    }
+
     .onboarding-overlay {
       position: fixed;
       inset: 0;
@@ -2311,7 +2359,6 @@
           <strong>Conversation Mode</strong>
           <span>Tutor-led call with optional camera object context.</span>
         </button>
-        <p class="workspace-status" id="workspaceStatus">Ready</p>
       </div>
 
       <div class="control-dock">
@@ -2439,6 +2486,14 @@
       </details>
     </section>
   </main>
+
+  <div class="app-status-stack">
+    <div class="app-error hidden" id="appError" role="alert">
+      <p id="appErrorText"></p>
+      <button class="ghost" id="appErrorDismiss" type="button">Dismiss</button>
+    </div>
+    <p class="app-status" id="workspaceStatus" role="status" aria-live="polite">Ready</p>
+  </div>
 
   <script>
     async function fetchWithTimeout(url, options = {}, { timeoutMs = 20000, retries = 0 } = {}) {
@@ -2603,6 +2658,9 @@
       profileBox: document.getElementById("profileBox"),
       workspace: document.getElementById("workspace"),
       workspaceStatus: document.getElementById("workspaceStatus"),
+      appError: document.getElementById("appError"),
+      appErrorText: document.getElementById("appErrorText"),
+      appErrorDismiss: document.getElementById("appErrorDismiss"),
       homePane: document.getElementById("homePane"),
       todayPanel: document.getElementById("todayPanel"),
       recoveryNotice: document.getElementById("recoveryNotice"),
@@ -2704,6 +2762,7 @@
 
     function setBusy(busy, message) {
       state.busy = busy;
+      if (busy) clearError();
       els.startLessonBtn.disabled = busy;
       els.startConversationBtn.disabled = busy;
       els.startTextFallbackBtn.disabled = busy;
@@ -2783,8 +2842,13 @@
     }
 
     function showError(message) {
-      els.workspaceStatus.innerHTML = "";
-      els.workspaceStatus.append(text("span", message, "error"));
+      els.appErrorText.textContent = message;
+      els.appError.classList.remove("hidden");
+    }
+
+    function clearError() {
+      els.appErrorText.textContent = "";
+      els.appError.classList.add("hidden");
     }
 
     function setKeyHint(message) {
@@ -4799,7 +4863,9 @@
       }
       if (generation !== state.uiGeneration) return;
       if (!result.ok) {
-        showError(result.error || "Lesson failed.");
+        const message = result.error || "Lesson failed.";
+        els.lessonContent.replaceChildren(block("Lesson didn't start", [message, "Start the lesson again when you're ready."], true));
+        showError(message);
         setBusy(false, "Ready");
         return;
       }
@@ -5186,7 +5252,10 @@
         }
       if (generation !== state.uiGeneration) return;
       if (!result.ok) {
-        showError(result.error || "Conversation failed.");
+        const message = result.error || "Conversation failed.";
+        state.chatMessages = [{ role: "system", text: `${message} Start the conversation again when you're ready.` }];
+        renderChat();
+        showError(message);
         setBusy(false, "Ready");
         return;
       }
@@ -5369,6 +5438,7 @@
       return "→";
     }
 
+    els.appErrorDismiss.addEventListener("click", clearError);
     els.homeModeBtn.addEventListener("click", showHome);
     els.lessonModeBtn.addEventListener("click", () => setMode("lesson"));
     els.conversationModeBtn.addEventListener("click", () => setMode("conversation"));

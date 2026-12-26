@@ -501,7 +501,9 @@ Phase: {phase}
         output_text = getattr(response, "output_text", None)
         if output_text:
             return output_text
-        return str(response)
+        # Never surface the SDK object's repr as model text; callers treat "" as "no reply".
+        self.last_error = "OpenAI response contained no output text."
+        return ""
 
 
 def _certifi_ssl_context() -> ssl.SSLContext:
