@@ -60,3 +60,8 @@ The spec's hardcoded dependency list failed on openai 3.76 (`PackageNotFoundErro
 
 - Renderer keeps successful `phrase_audio` data URLs in a 40-entry LRU keyed by language, memory generation and normalized phrase; failures are never cached; language switch, language reset and delete-all clear it. Each replay previously spawned the bridge (~240 ms on a disk-cache hit) and returned ~40 KB of base64.
 - Hidden-Electron harness with a fake bridge (240 ms simulated delay, 40 KB payload), 10 clicks on one phrase: click→`play()` replay median 242.5 ms → 0.1 ms; bridge calls 10 → 1. Not measured: real IPC/spawn and audio decode. Renderer test covers second play skipping IPC, different phrase calling it, LRU bound and delete-all clearing.
+
+## Incremental agent logs (2026-12-25)
+
+- `appendLogs` now appends one text node per line and keeps the newest 500 lines, instead of rewriting the whole log `textContent` on every call. Order, placeholder replacement and autoscroll are unchanged; nothing else reads the log element.
+- Hidden-Electron benchmark running the real function from each `renderer.html`, 1500 calls × 4 lines: per-call cost at 6000 lines 17.2 ms → 0.2 ms; total 13.4 s → 0.47 s; retained text 504K → 42K chars. Renderer test covers order, cap, autoscroll and clearing.
