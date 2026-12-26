@@ -2291,13 +2291,6 @@ def _serve_main() -> None:
     sys.stdout.flush()
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     sys.stdout = sys.stderr
-    if os.environ.get("FLUENTAI_BRIDGE_PREIMPORT_OPENAI") == "1":
-        # A key is configured: pay the SDK import while the window loads,
-        # not inside the first launch request.
-        try:
-            from openai import OpenAI  # noqa: F401
-        except Exception:  # pragma: no cover - status reports import failures.
-            pass
     raise SystemExit(serve(sys.stdin, protocol))
 
 

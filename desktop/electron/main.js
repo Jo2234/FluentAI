@@ -261,9 +261,6 @@ const persistentBridge = new PersistentBridge({
     // immediately; it is not baked into the long-lived process environment.
     const env = { ...bridge.env };
     delete env.OPENAI_API_KEY;
-    if (resolvedOpenAIKeyForChild()) {
-      env.FLUENTAI_BRIDGE_PREIMPORT_OPENAI = "1";
-    }
     return spawn(bridge.command, bridge.args, { cwd: bridge.cwd, env });
   },
   log: (message) => console.log(redactSecrets(message))
