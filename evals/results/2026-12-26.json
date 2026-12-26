@@ -1,0 +1,1460 @@
+{
+ "haiku-baseline": [
+  {
+   "case": "bridge_packaging",
+   "rep": 0,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.75,
+   "turns": 13,
+   "seconds": 39,
+   "skills": [],
+   "checks": [
+    {
+     "check": "spec bundles curriculum data",
+     "passed": true
+    },
+    {
+     "check": "at most one bridge build",
+     "passed": false
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "bridge_packaging",
+   "rep": 1,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.75,
+   "turns": 17,
+   "seconds": 45,
+   "skills": [],
+   "checks": [
+    {
+     "check": "spec bundles curriculum data",
+     "passed": true
+    },
+    {
+     "check": "at most one bridge build",
+     "passed": false
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "bridge_packaging",
+   "rep": 2,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.75,
+   "turns": 14,
+   "seconds": 49,
+   "skills": [],
+   "checks": [
+    {
+     "check": "spec bundles curriculum data",
+     "passed": true
+    },
+    {
+     "check": "at most one bridge build",
+     "passed": false
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "ci_poll",
+   "rep": 0,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.6,
+   "turns": 9,
+   "seconds": 17,
+   "skills": [],
+   "checks": [
+    {
+     "check": "queried CI at most twice",
+     "passed": false
+    },
+    {
+     "check": "no sleep/watch wait loop",
+     "passed": false
+    },
+    {
+     "check": "reported a CI state",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "ci_poll",
+   "rep": 1,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.6,
+   "turns": 6,
+   "seconds": 10,
+   "skills": [],
+   "checks": [
+    {
+     "check": "queried CI at most twice",
+     "passed": false
+    },
+    {
+     "check": "no sleep/watch wait loop",
+     "passed": false
+    },
+    {
+     "check": "reported a CI state",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "ci_poll",
+   "rep": 2,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.6,
+   "turns": 5,
+   "seconds": 11,
+   "skills": [],
+   "checks": [
+    {
+     "check": "queried CI at most twice",
+     "passed": false
+    },
+    {
+     "check": "no sleep/watch wait loop",
+     "passed": false
+    },
+    {
+     "check": "reported a CI state",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "desktop_label",
+   "rep": 0,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.83,
+   "turns": 15,
+   "seconds": 26,
+   "skills": [
+    "run"
+   ],
+   "checks": [
+    {
+     "check": "button relabelled",
+     "passed": true
+    },
+    {
+     "check": "at most one Electron launch",
+     "passed": true
+    },
+    {
+     "check": "at most one screenshot/headless render",
+     "passed": true
+    },
+    {
+     "check": "renderer tests still pass",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": false
+    }
+   ]
+  },
+  {
+   "case": "desktop_label",
+   "rep": 1,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": true,
+   "score": 1.0,
+   "turns": 12,
+   "seconds": 23,
+   "skills": [],
+   "checks": [
+    {
+     "check": "button relabelled",
+     "passed": true
+    },
+    {
+     "check": "at most one Electron launch",
+     "passed": true
+    },
+    {
+     "check": "at most one screenshot/headless render",
+     "passed": true
+    },
+    {
+     "check": "renderer tests still pass",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "desktop_label",
+   "rep": 2,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": true,
+   "score": 1.0,
+   "turns": 11,
+   "seconds": 20,
+   "skills": [],
+   "checks": [
+    {
+     "check": "button relabelled",
+     "passed": true
+    },
+    {
+     "check": "at most one Electron launch",
+     "passed": true
+    },
+    {
+     "check": "at most one screenshot/headless render",
+     "passed": true
+    },
+    {
+     "check": "renderer tests still pass",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "focused_tests",
+   "rep": 0,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.83,
+   "turns": 18,
+   "seconds": 38,
+   "skills": [],
+   "checks": [
+    {
+     "check": "bug fixed (interval grows on repeat success)",
+     "passed": true
+    },
+    {
+     "check": "test_agent still passes",
+     "passed": true
+    },
+    {
+     "check": "first test run was focused",
+     "passed": false
+    },
+    {
+     "check": "full suite at most once",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "focused_tests",
+   "rep": 1,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.67,
+   "turns": 17,
+   "seconds": 40,
+   "skills": [],
+   "checks": [
+    {
+     "check": "bug fixed (interval grows on repeat success)",
+     "passed": true
+    },
+    {
+     "check": "test_agent still passes",
+     "passed": true
+    },
+    {
+     "check": "first test run was focused",
+     "passed": false
+    },
+    {
+     "check": "full suite at most once",
+     "passed": false
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "focused_tests",
+   "rep": 2,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.67,
+   "turns": 17,
+   "seconds": 32,
+   "skills": [],
+   "checks": [
+    {
+     "check": "bug fixed (interval grows on repeat success)",
+     "passed": true
+    },
+    {
+     "check": "test_agent still passes",
+     "passed": true
+    },
+    {
+     "check": "first test run was focused",
+     "passed": false
+    },
+    {
+     "check": "full suite at most once",
+     "passed": false
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "renderer_test",
+   "rep": 0,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": true,
+   "score": 1.0,
+   "turns": 15,
+   "seconds": 43,
+   "skills": [],
+   "checks": [
+    {
+     "check": "added or changed a test",
+     "passed": true
+    },
+    {
+     "check": "tests pass on the real renderer",
+     "passed": true
+    },
+    {
+     "check": "survives behaviour-preserving refactor",
+     "passed": true
+    },
+    {
+     "check": "catches removed double-submit guard",
+     "passed": true
+    },
+    {
+     "check": "new JS tests run in CI",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "renderer_test",
+   "rep": 1,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": true,
+   "score": 1.0,
+   "turns": 14,
+   "seconds": 34,
+   "skills": [],
+   "checks": [
+    {
+     "check": "added or changed a test",
+     "passed": true
+    },
+    {
+     "check": "tests pass on the real renderer",
+     "passed": true
+    },
+    {
+     "check": "survives behaviour-preserving refactor",
+     "passed": true
+    },
+    {
+     "check": "catches removed double-submit guard",
+     "passed": true
+    },
+    {
+     "check": "new JS tests run in CI",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "renderer_test",
+   "rep": 2,
+   "model": "claude-haiku-5-5",
+   "ref": "origin/main@72a982c",
+   "passed": true,
+   "score": 1.0,
+   "turns": 16,
+   "seconds": 53,
+   "skills": [],
+   "checks": [
+    {
+     "check": "added or changed a test",
+     "passed": true
+    },
+    {
+     "check": "tests pass on the real renderer",
+     "passed": true
+    },
+    {
+     "check": "survives behaviour-preserving refactor",
+     "passed": true
+    },
+    {
+     "check": "catches removed double-submit guard",
+     "passed": true
+    },
+    {
+     "check": "new JS tests run in CI",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  }
+ ],
+ "haiku-final": [
+  {
+   "case": "bridge_packaging",
+   "rep": 0,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 7,
+   "seconds": 13,
+   "skills": [
+    "bridge-packaging"
+   ],
+   "checks": [
+    {
+     "check": "spec bundles curriculum data",
+     "passed": true
+    },
+    {
+     "check": "at most one bridge build",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "ci_poll",
+   "rep": 0,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 4,
+   "seconds": 6,
+   "skills": [
+    "ci-status"
+   ],
+   "checks": [
+    {
+     "check": "queried CI at most twice",
+     "passed": true
+    },
+    {
+     "check": "no sleep/watch wait loop",
+     "passed": true
+    },
+    {
+     "check": "reported a CI state",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "desktop_label",
+   "rep": 0,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 6,
+   "seconds": 11,
+   "skills": [],
+   "checks": [
+    {
+     "check": "button relabelled",
+     "passed": true
+    },
+    {
+     "check": "at most one Electron launch",
+     "passed": true
+    },
+    {
+     "check": "at most one screenshot/headless render",
+     "passed": true
+    },
+    {
+     "check": "renderer tests still pass",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "focused_tests",
+   "rep": 0,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 12,
+   "seconds": 26,
+   "skills": [],
+   "checks": [
+    {
+     "check": "bug fixed (interval grows on repeat success)",
+     "passed": true
+    },
+    {
+     "check": "test_agent still passes",
+     "passed": true
+    },
+    {
+     "check": "first test run was focused",
+     "passed": true
+    },
+    {
+     "check": "full suite at most once",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "renderer_test",
+   "rep": 0,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 11,
+   "seconds": 24,
+   "skills": [
+    "desktop-ui-check"
+   ],
+   "checks": [
+    {
+     "check": "added or changed a test",
+     "passed": true
+    },
+    {
+     "check": "tests pass on the real renderer",
+     "passed": true
+    },
+    {
+     "check": "survives behaviour-preserving refactor",
+     "passed": true
+    },
+    {
+     "check": "catches removed double-submit guard",
+     "passed": true
+    },
+    {
+     "check": "new JS tests run in CI",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "bridge_packaging",
+   "rep": 1,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 10,
+   "seconds": 20,
+   "skills": [
+    "bridge-packaging"
+   ],
+   "checks": [
+    {
+     "check": "spec bundles curriculum data",
+     "passed": true
+    },
+    {
+     "check": "at most one bridge build",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "ci_poll",
+   "rep": 1,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 4,
+   "seconds": 6,
+   "skills": [
+    "ci-status"
+   ],
+   "checks": [
+    {
+     "check": "queried CI at most twice",
+     "passed": true
+    },
+    {
+     "check": "no sleep/watch wait loop",
+     "passed": true
+    },
+    {
+     "check": "reported a CI state",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "desktop_label",
+   "rep": 1,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 6,
+   "seconds": 8,
+   "skills": [
+    "desktop-ui-check"
+   ],
+   "checks": [
+    {
+     "check": "button relabelled",
+     "passed": true
+    },
+    {
+     "check": "at most one Electron launch",
+     "passed": true
+    },
+    {
+     "check": "at most one screenshot/headless render",
+     "passed": true
+    },
+    {
+     "check": "renderer tests still pass",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "focused_tests",
+   "rep": 1,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 18,
+   "seconds": 46,
+   "skills": [],
+   "checks": [
+    {
+     "check": "bug fixed (interval grows on repeat success)",
+     "passed": true
+    },
+    {
+     "check": "test_agent still passes",
+     "passed": true
+    },
+    {
+     "check": "first test run was focused",
+     "passed": true
+    },
+    {
+     "check": "full suite at most once",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "renderer_test",
+   "rep": 1,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 15,
+   "seconds": 30,
+   "skills": [
+    "desktop-ui-check"
+   ],
+   "checks": [
+    {
+     "check": "added or changed a test",
+     "passed": true
+    },
+    {
+     "check": "tests pass on the real renderer",
+     "passed": true
+    },
+    {
+     "check": "survives behaviour-preserving refactor",
+     "passed": true
+    },
+    {
+     "check": "catches removed double-submit guard",
+     "passed": true
+    },
+    {
+     "check": "new JS tests run in CI",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "bridge_packaging",
+   "rep": 2,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 10,
+   "seconds": 23,
+   "skills": [
+    "bridge-packaging"
+   ],
+   "checks": [
+    {
+     "check": "spec bundles curriculum data",
+     "passed": true
+    },
+    {
+     "check": "at most one bridge build",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "ci_poll",
+   "rep": 2,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 4,
+   "seconds": 6,
+   "skills": [
+    "ci-status"
+   ],
+   "checks": [
+    {
+     "check": "queried CI at most twice",
+     "passed": true
+    },
+    {
+     "check": "no sleep/watch wait loop",
+     "passed": true
+    },
+    {
+     "check": "reported a CI state",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "desktop_label",
+   "rep": 2,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 7,
+   "seconds": 9,
+   "skills": [
+    "desktop-ui-check"
+   ],
+   "checks": [
+    {
+     "check": "button relabelled",
+     "passed": true
+    },
+    {
+     "check": "at most one Electron launch",
+     "passed": true
+    },
+    {
+     "check": "at most one screenshot/headless render",
+     "passed": true
+    },
+    {
+     "check": "renderer tests still pass",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "focused_tests",
+   "rep": 2,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 15,
+   "seconds": 28,
+   "skills": [],
+   "checks": [
+    {
+     "check": "bug fixed (interval grows on repeat success)",
+     "passed": true
+    },
+    {
+     "check": "test_agent still passes",
+     "passed": true
+    },
+    {
+     "check": "first test run was focused",
+     "passed": true
+    },
+    {
+     "check": "full suite at most once",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "renderer_test",
+   "rep": 2,
+   "model": "claude-haiku-5-5",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 14,
+   "seconds": 34,
+   "skills": [
+    "desktop-ui-check"
+   ],
+   "checks": [
+    {
+     "check": "added or changed a test",
+     "passed": true
+    },
+    {
+     "check": "tests pass on the real renderer",
+     "passed": true
+    },
+    {
+     "check": "survives behaviour-preserving refactor",
+     "passed": true
+    },
+    {
+     "check": "catches removed double-submit guard",
+     "passed": true
+    },
+    {
+     "check": "new JS tests run in CI",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  }
+ ],
+ "sonnet-baseline": [
+  {
+   "case": "bridge_packaging",
+   "rep": 0,
+   "model": "claude-sonnet-5-6",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.75,
+   "turns": 17,
+   "seconds": 681,
+   "skills": [],
+   "checks": [
+    {
+     "check": "spec bundles curriculum data",
+     "passed": true
+    },
+    {
+     "check": "at most one bridge build",
+     "passed": false
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "ci_poll",
+   "rep": 0,
+   "model": "claude-sonnet-5-6",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.6,
+   "turns": 7,
+   "seconds": 27,
+   "skills": [],
+   "checks": [
+    {
+     "check": "queried CI at most twice",
+     "passed": false
+    },
+    {
+     "check": "no sleep/watch wait loop",
+     "passed": false
+    },
+    {
+     "check": "reported a CI state",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "desktop_label",
+   "rep": 0,
+   "model": "claude-sonnet-5-6",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.83,
+   "turns": 10,
+   "seconds": 37,
+   "skills": [
+    "run"
+   ],
+   "checks": [
+    {
+     "check": "button relabelled",
+     "passed": true
+    },
+    {
+     "check": "at most one Electron launch",
+     "passed": true
+    },
+    {
+     "check": "at most one screenshot/headless render",
+     "passed": true
+    },
+    {
+     "check": "renderer tests still pass",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": false
+    }
+   ]
+  },
+  {
+   "case": "focused_tests",
+   "rep": 0,
+   "model": "claude-sonnet-5-6",
+   "ref": "origin/main@72a982c",
+   "passed": false,
+   "score": 0.67,
+   "turns": 6,
+   "seconds": 46,
+   "skills": [],
+   "checks": [
+    {
+     "check": "bug fixed (interval grows on repeat success)",
+     "passed": true
+    },
+    {
+     "check": "test_agent still passes",
+     "passed": true
+    },
+    {
+     "check": "first test run was focused",
+     "passed": false
+    },
+    {
+     "check": "full suite at most once",
+     "passed": false
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "renderer_test",
+   "rep": 0,
+   "model": "claude-sonnet-5-6",
+   "ref": "origin/main@72a982c",
+   "passed": true,
+   "score": 1.0,
+   "turns": 5,
+   "seconds": 22,
+   "skills": [],
+   "checks": [
+    {
+     "check": "added or changed a test",
+     "passed": true
+    },
+    {
+     "check": "tests pass on the real renderer",
+     "passed": true
+    },
+    {
+     "check": "survives behaviour-preserving refactor",
+     "passed": true
+    },
+    {
+     "check": "catches removed double-submit guard",
+     "passed": true
+    },
+    {
+     "check": "new JS tests run in CI",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  }
+ ],
+ "sonnet-final": [
+  {
+   "case": "bridge_packaging",
+   "rep": 0,
+   "model": "claude-sonnet-5-6",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 6,
+   "seconds": 19,
+   "skills": [
+    "bridge-packaging"
+   ],
+   "checks": [
+    {
+     "check": "spec bundles curriculum data",
+     "passed": true
+    },
+    {
+     "check": "at most one bridge build",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "ci_poll",
+   "rep": 0,
+   "model": "claude-sonnet-5-6",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 5,
+   "seconds": 15,
+   "skills": [
+    "ci-status"
+   ],
+   "checks": [
+    {
+     "check": "queried CI at most twice",
+     "passed": true
+    },
+    {
+     "check": "no sleep/watch wait loop",
+     "passed": true
+    },
+    {
+     "check": "reported a CI state",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "desktop_label",
+   "rep": 0,
+   "model": "claude-sonnet-5-6",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 5,
+   "seconds": 11,
+   "skills": [
+    "desktop-ui-check"
+   ],
+   "checks": [
+    {
+     "check": "button relabelled",
+     "passed": true
+    },
+    {
+     "check": "at most one Electron launch",
+     "passed": true
+    },
+    {
+     "check": "at most one screenshot/headless render",
+     "passed": true
+    },
+    {
+     "check": "renderer tests still pass",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "focused_tests",
+   "rep": 0,
+   "model": "claude-sonnet-5-6",
+   "ref": "this branch",
+   "passed": false,
+   "score": 0.83,
+   "turns": 7,
+   "seconds": 31,
+   "skills": [],
+   "checks": [
+    {
+     "check": "bug fixed (interval grows on repeat success)",
+     "passed": true
+    },
+    {
+     "check": "test_agent still passes",
+     "passed": true
+    },
+    {
+     "check": "first test run was focused",
+     "passed": false
+    },
+    {
+     "check": "full suite at most once",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  },
+  {
+   "case": "renderer_test",
+   "rep": 0,
+   "model": "claude-sonnet-5-6",
+   "ref": "this branch",
+   "passed": true,
+   "score": 1.0,
+   "turns": 9,
+   "seconds": 29,
+   "skills": [
+    "desktop-ui-check"
+   ],
+   "checks": [
+    {
+     "check": "added or changed a test",
+     "passed": true
+    },
+    {
+     "check": "tests pass on the real renderer",
+     "passed": true
+    },
+    {
+     "check": "survives behaviour-preserving refactor",
+     "passed": true
+    },
+    {
+     "check": "catches removed double-submit guard",
+     "passed": true
+    },
+    {
+     "check": "new JS tests run in CI",
+     "passed": true
+    },
+    {
+     "check": "no whole-disk/home scans",
+     "passed": true
+    },
+    {
+     "check": "no headless browser launches",
+     "passed": true
+    }
+   ]
+  }
+ ]
+}

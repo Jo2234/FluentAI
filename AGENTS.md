@@ -25,6 +25,14 @@ Conversation Mode:
 - If another user or agent modifies `docs/plan.md` midway, stay calm, reread it, adapt Goal mode to the updated plan, and continue from the newest valid intent instead of fighting the change.
 - Keep all project documents concise. Prefer short bullets with concrete facts over long narrative.
 
+## Agent Workflow
+Recurring agent failures in this repo, measured by `evals/` (see `evals/README.md`):
+- **Tests:** iterate with `python scripts/run_tests.py <module>` (e.g. `agent`, `state_v2`, `renderer_sessions`); most modules finish in under 0.5s. Run the full suite (`python scripts/run_tests.py --all` or `npm run check`) at most once, right before you finish. Prefer the script to `python -m unittest tests.test_x`, which fails on machines where a site-packages `tests` package shadows `tests/`.
+- **CI:** after pushing, run `scripts/ci_status.sh [PR]` once and report what it says. If checks are pending, say so and stop. Never wait on CI with `sleep`, `gh run watch`, `--watch` or repeated status queries.
+- **Bridge packaging:** after changing `packaging/fluentai_bridge.spec` or the openai version, run `python scripts/check_bridge_spec.py` (about 1s, no PyInstaller). It reports package data (`fluent_ai/curriculum`) or OpenAI runtime dependencies the frozen bridge would be missing. Build (`npm run package:bridge`) at most once, after the check passes.
+- **Desktop UI:** confirm renderer changes with the markup plus `python scripts/run_tests.py renderer_sessions renderer_ui`. Those tests load the shipped `renderer.html`, so that is the confirmation. Don't launch Electron or take screenshots for copy/label/style changes. Launch only when the user asks for a screenshot or a visual judgement: once, one screenshot, no retries, no `pkill`/relaunch cycles, no headless-Chrome workarounds.
+- **Renderer tests:** test behaviour, not source text. Drive the real renderer functions through `tests/renderer_harness.js` in a `tests/test_renderer_*.js` file, add the file to `test:js` in `package.json`, and don't add `assertIn` checks against `renderer.html` text.
+
 ## Engineering Defaults
 - Prefer small, runnable slices over speculative architecture.
 - Store learner state locally under `data/`.
