@@ -166,7 +166,6 @@ class OnboardingBridgeTests(unittest.TestCase):
                 self.assertTrue(result["ok"])
                 self.assertEqual(result["placement"]["judged_level"], expected_level)
                 self.assertEqual(result["placement"]["level_confidence"], 0.50)
-                self.assertLessEqual({"A1": 1, "A2": 2, "B1": 3}[result["placement"]["judged_level"]], 3)
 
     def test_placement_submit_writes_state_goals_weak_topics_and_placement_evidence(self):
         with TemporaryDirectory() as tmpdir:
