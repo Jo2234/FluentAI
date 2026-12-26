@@ -2546,6 +2546,9 @@
       realtimeChannel: null,
       realtimeSecretExpiresAt: null,
       realtimeBaseInstructions: "",
+      realtimeTurnDetection: null,
+      realtimeIdleCheckins: 0,
+      realtimeIdlePaused: false,
       realtimeRefreshTimer: null,
       realtimeRefreshInFlight: false,
       remoteAudio: null,
@@ -3623,6 +3626,9 @@
       renderProfile(secret.profile);
       appendLogs(secret.logs);
       state.realtimeBaseInstructions = typeof secret.instructions === "string" ? secret.instructions : "";
+      state.realtimeTurnDetection = secret.turn_detection && typeof secret.turn_detection === "object" ? { ...secret.turn_detection } : null;
+      state.realtimeIdleCheckins = 0;
+      state.realtimeIdlePaused = false;
       return secret;
     }
 
@@ -4087,6 +4093,8 @@
       } catch {
         return;
       }
+      if (event.type === "input_audio_buffer.timeout_triggered") handleRealtimeIdleTimeout();
+      if (event.type === "input_audio_buffer.speech_started") resumeRealtimeIdlePrompts();
       if (event.type === "response.output_audio_transcript.done" && event.transcript) {
         state.latestRealtimeTutorText = event.transcript;
         state.chatMessages.push({ role: "tutor", text: event.transcript });
@@ -4104,6 +4112,31 @@
         queueCallCheckpoint();
         renderChat();
       }
+    }
+
+    // Server VAD re-prompts a silent learner every idle_timeout_ms. After a couple of
+    // unanswered check-ins, pause idle prompts until the learner speaks again so an
+    // away learner does not trigger an endless series of spoken (billed) responses.
+    const REALTIME_MAX_IDLE_CHECKINS = 2;
+
+    function updateRealtimeTurnDetection(turnDetection) {
+      sendRealtimeEvent({ type: "session.update", session: { type: "realtime", audio: { input: { turn_detection: turnDetection } } } });
+    }
+
+    function handleRealtimeIdleTimeout() {
+      state.realtimeIdleCheckins += 1;
+      const turnDetection = state.realtimeTurnDetection;
+      if (state.realtimeIdlePaused || !turnDetection || state.realtimeIdleCheckins < REALTIME_MAX_IDLE_CHECKINS) return;
+      state.realtimeIdlePaused = true;
+      updateRealtimeTurnDetection({ ...turnDetection, idle_timeout_ms: null });
+      appendLogs(["[Voice Tutor Agent] Learner is quiet; pausing check-ins until they speak."]);
+    }
+
+    function resumeRealtimeIdlePrompts() {
+      state.realtimeIdleCheckins = 0;
+      if (!state.realtimeIdlePaused || !state.realtimeTurnDetection) return;
+      state.realtimeIdlePaused = false;
+      updateRealtimeTurnDetection({ ...state.realtimeTurnDetection });
     }
 
     async function endRealtimeCall() {
