@@ -103,3 +103,8 @@ The spec's hardcoded dependency list failed on openai 3.76 (`PackageNotFoundErro
 - Concurrency: a spawned `lesson_submit` racing served `home_summary` reads gave only old or new XP, never torn. Reads waited on the shared lock (max 87 ms on 2.3 MB). 20 served reads interleaved with 5 spawned checkpoint writes all succeeded.
 - Validation: 154 Python tests (9 new serve-mode tests), JS checks including new bridge-client fallback tests, Ruff, and mocked smoke passed.
 - Limits: the frozen PyInstaller server was not rebuilt or timed here; the build script now smoke-tests it. No packaged-window or paid-provider run.
+
+## Agent-failure evals (2026-12-26)
+
+`evals/` replays five recurring agent failures with headless Claude Code against a sandboxed repo copy, with shimmed `gh`, Electron, PyInstaller and searches. The new `CLAUDE.md` (which imports `AGENTS.md`), Agent Workflow guidance, skills and fast scripts took Haiku from 5/15 to 15/15 passing runs and Sonnet from 1/5 to 4/5. The renderer string-match case didn't reproduce. Details: [evals/results](../evals/results/README.md).
+
