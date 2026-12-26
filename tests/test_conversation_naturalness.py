@@ -67,6 +67,21 @@ class NaturalConversationTests(unittest.TestCase):
         self.assertNotIn("silent for several seconds", prompt)
         self.assertIn("After two failed attempts or repeated confusion", prompt)
 
+    def test_empty_model_output_is_no_reply_not_the_sdk_repr(self):
+        class Client:
+            class responses:
+                @staticmethod
+                def create(**kwargs):
+                    return type("Response", (), {"output_text": "", "id": "resp_123"})()
+
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "sk-test"}, clear=False):
+            provider = OpenAIProvider()
+        provider._client = Client()
+        topic = {"topic": "likes and food", "complexity": "beginner", "visual": {}}
+        reply = provider.conversation_tutor_reply(topic, default_state("Spanish"), [], "opening", "Hola")
+        self.assertIsNone(reply)
+        self.assertEqual(provider.last_error, "OpenAI response contained no output text.")
+
     def test_english_help_covers_common_confusion_phrases(self):
         state = default_state("Spanish")
         topic = {

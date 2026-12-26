@@ -10,6 +10,15 @@ class RendererUITests(unittest.TestCase):
     def setUpClass(cls):
         cls.html = RENDERER.read_text(encoding="utf-8")
 
+    def test_status_and_errors_render_outside_the_hidden_workspace_head(self):
+        head_start = self.html.index('<div class="workspace-head">')
+        head_end = self.html.index('<div class="control-dock">', head_start)
+        main_end = self.html.index("</main>")
+        for marker in ['id="workspaceStatus"', 'id="appError"']:
+            position = self.html.index(marker)
+            self.assertFalse(head_start < position < head_end, marker)
+            self.assertGreater(position, main_end, marker)
+
     def test_reliability_matrix_renderer_hooks_exist(self):
         for marker in [
             "AbortController",
