@@ -81,6 +81,16 @@ def conversation_session():
     }
 
 
+class FailingTutorProvider(FakeOpenAIProvider):
+    error = "RateLimitError: Error code: 429"
+    calls = 0
+
+    def conversation_tutor_reply(self, topic, state, transcript, phase, fallback):
+        type(self).calls += 1
+        self.last_error = self.error
+        return None
+
+
 class ReliabilityTests(unittest.TestCase):
     def test_empty_tutor_response_retries_once_then_uses_text(self):
         EmptyThenTextProvider.calls = 0
@@ -226,6 +236,22 @@ class ReliabilityTests(unittest.TestCase):
 
             self.assertIsNone(result["checkpoints"]["lesson"])
             self.assertFalse(checkpoint_path.exists())
+
+
+    def test_tutor_reply_is_not_retried_after_auth_or_rate_limit_errors(self):
+        cases = [("RateLimitError: Error code: 429", 1), ("AuthenticationError: Error code: 401", 1),
+                 ("APITimeoutError: Request timed out.", 2)]
+        for error, expected_calls in cases:
+            FailingTutorProvider.calls = 0
+            FailingTutorProvider.error = error
+            with self.subTest(error=error), TemporaryDirectory() as tmpdir, \
+                    patch("fluent_ai.desktop_bridge.OpenAIProvider", FailingTutorProvider):
+                result = conversation_reply({"state_path": str(Path(tmpdir) / "progress.json"), "language": "Spanish",
+                                             "session": conversation_session(), "message": "Me gusta la pizza.",
+                                             "tutor_message": "¿Qué comida te gusta?"})
+                self.assertTrue(result["ok"])
+                self.assertEqual(FailingTutorProvider.calls, expected_calls)
+                self.assertIn("[Conversation Orchestrator] Used recovery prompt after empty model response.", result["logs"])
 
 
 if __name__ == "__main__":
