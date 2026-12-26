@@ -2544,7 +2544,7 @@
       localMediaStream: null,
       realtimePeer: null,
       realtimeChannel: null,
-      realtimeSecretExpiresAt: null,
+      realtimeSessionRefreshAt: null,
       realtimeRefreshTimer: null,
       realtimeRefreshInFlight: false,
       remoteAudio: null,
@@ -3577,19 +3577,10 @@
       renderChat();
     }
 
-    function parseRealtimeExpiresAt(secret) {
-      const value = secret ? secret.expires_at : null;
-      if (typeof value === "number") {
-        return value < 1000000000000 ? value * 1000 : value;
-      }
-      if (typeof value === "string" && value.trim()) {
-        const numeric = Number(value);
-        if (!Number.isNaN(numeric)) return numeric < 1000000000000 ? numeric * 1000 : numeric;
-        const parsed = Date.parse(value);
-        if (!Number.isNaN(parsed)) return parsed;
-      }
-      return Date.now() + 600000;
-    }
+    // The ephemeral client secret only gates connecting; an established session keeps
+    // running until OpenAI's 60-minute session cap, so rebuild just before that cap
+    // (or when the connection drops) instead of every time the 10-minute secret expires.
+    const REALTIME_SESSION_REFRESH_MS = 55 * 60 * 1000;
 
     function stopRealtimeRefreshTimer() {
       if (state.realtimeRefreshTimer) {
@@ -3598,11 +3589,22 @@
       }
     }
 
-    function scheduleRealtimeRefresh(secret) {
+    function scheduleRealtimeRefresh() {
       stopRealtimeRefreshTimer();
-      state.realtimeSecretExpiresAt = parseRealtimeExpiresAt(secret);
-      const delay = Math.max(5000, state.realtimeSecretExpiresAt - Date.now() - 60000);
-      state.realtimeRefreshTimer = window.setTimeout(refreshRealtimeSession, delay);
+      state.realtimeSessionRefreshAt = Date.now() + REALTIME_SESSION_REFRESH_MS;
+      state.realtimeRefreshTimer = window.setTimeout(refreshRealtimeSession, REALTIME_SESSION_REFRESH_MS);
+    }
+
+    function watchRealtimeConnection(peer, channel) {
+      const rebuildIfCurrent = () => {
+        if (peer === state.realtimePeer && state.callActive && !state.callFinalization && !state.deletingMemory) {
+          refreshRealtimeSession();
+        }
+      };
+      peer.onconnectionstatechange = () => {
+        if (peer.connectionState === "failed" || peer.connectionState === "closed") rebuildIfCurrent();
+      };
+      channel.onclose = rebuildIfCurrent;
     }
 
     async function requestRealtimeSecret() {
@@ -3708,13 +3710,14 @@
         state.realtimePeer = next.peer;
         state.realtimeChannel = next.channel;
         state.remoteAudio = next.remoteAudio;
+        watchRealtimeConnection(next.peer, next.channel);
         if (priorChannel) priorChannel.close();
         if (priorPeer) priorPeer.close();
         if (priorAudio) {
           priorAudio.pause();
           priorAudio.srcObject = null;
         }
-        scheduleRealtimeRefresh(secret);
+        scheduleRealtimeRefresh();
         setCallStatus("Voice session refreshed. Continue speaking naturally.");
       } catch (error) {
         if (identity === state.realtimeIdentity && state.callActive) await fallbackToTextAfterRealtimeRefreshFailure(error);
@@ -3760,7 +3763,7 @@
       state.remoteAudio = null;
       state.callActive = false;
       state.muted = false;
-      state.realtimeSecretExpiresAt = null;
+      state.realtimeSessionRefreshAt = null;
     }
 
     async function startRealtimeCall() {
@@ -3835,7 +3838,8 @@
         state.realtimeChannel = connection.channel;
         state.remoteAudio = connection.remoteAudio;
         state.callActive = true;
-        scheduleRealtimeRefresh(secret);
+        watchRealtimeConnection(connection.peer, connection.channel);
+        scheduleRealtimeRefresh();
         els.callBadge.textContent = `${secret.model || "gpt-realtime"} voice`;
         els.voiceCallBtn.textContent = "Live";
         els.voiceCallBtn.disabled = true;
