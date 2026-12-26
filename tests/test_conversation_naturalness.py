@@ -44,6 +44,8 @@ class NaturalConversationTests(unittest.TestCase):
         self.assertIn("2.5 seconds", instructions)
         self.assertIn("short check-in", instructions)
         self.assertIn("english", instructions)
+        # The renderer extends these server-built instructions instead of replacing them.
+        self.assertEqual(result["instructions"], captured["payload"]["session"]["instructions"])
 
     def test_text_tutor_prompt_omits_voice_only_turn_rules(self):
         captured = []
