@@ -103,3 +103,7 @@ The spec's hardcoded dependency list failed on openai 3.76 (`PackageNotFoundErro
 - Concurrency: a spawned `lesson_submit` racing served `home_summary` reads gave only old or new XP, never torn. Reads waited on the shared lock (max 87 ms on 2.3 MB). 20 served reads interleaved with 5 spawned checkpoint writes all succeeded.
 - Validation: 154 Python tests (9 new serve-mode tests), JS checks including new bridge-client fallback tests, Ruff, and mocked smoke passed.
 - Limits: the frozen PyInstaller server was not rebuilt or timed here; the build script now smoke-tests it. No packaged-window or paid-provider run.
+
+## Persistent model server (2026-12-26)
+
+Model and network commands now use a second warm `serve-model` process (one request at a time, busy → spawn, no retry once sent, 60 s idle close). Real Electron app in dev mode, mocked provider, 30-call lesson plus video-conversation flow, two runs each: with only the light server, 19 one-shot spawns and 2.40–2.48 s Python CPU, flow wall time 2.70–2.81 s; with the model server, 0 spawns and 0.28–0.29 s, wall time 0.26 s. Model server RSS is ~59 MB while warm and is freed after 60 s idle (verified); quitting leaves no orphans. `build_bridge.sh` passes the new frozen `serve-model` smoke. Not run: a packaged window or a paid-provider call.
