@@ -43,6 +43,6 @@ Recurring agent failures in this repo, measured by `evals/` (see `evals/README.m
 
 ## Fast Tool Calls
 - Set up a fresh worktree with `uv venv .venv && uv pip install -e '.[dev]'` (about 0.5s with a warm cache); `python -m pip install -e '.[dev]'` in a new venv took about 24s.
-- While iterating, run only the affected module, e.g. `python -m unittest tests.test_state_v2 -q` (most modules take 0.1-0.4s). `tests.test_web` is the slow module; run it when web, bridge, or renderer serving changes.
+- While iterating, run only the affected module, e.g. `python scripts/run_tests.py state_v2` (most modules take 0.1-0.4s). Don't use `python -m unittest tests.test_state_v2`: it fails where a site-packages `tests` package shadows `tests/`. `web` is the slow module; run it when web, bridge, or renderer serving changes.
 - Before pushing, run `npm run check` once: it runs the same steps as CI (Ruff, JS checks, Python tests, smoke demo) in about 11s. It needs no `node_modules`.
-- After pushing, check CI once. Don't wait on CI with `sleep` loops or `gh run watch`: those took 22s per call and about 12 minutes in total in past sessions, longer than running the local checks.
+- After pushing, check CI once with `scripts/ci_status.sh`. Don't wait on CI with `sleep` loops or `gh run watch`: those took 22s per call and about 12 minutes in total in past sessions, longer than running the local checks.
